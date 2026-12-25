@@ -12,7 +12,7 @@ const CARBON: Fondo = ['#34353e', '#0b0b0f'], SELVA: Fondo = ['#17503a', '#04160
 export interface Figura {
   id: string;
   nombre: string;
-  /** País o sitio. */
+  /** País, sitio o serie. */
   de?: string;
   dato?: string;
   cap: Capitulo;
@@ -37,6 +37,52 @@ f('heroes', 'mecha', 'Mecha', BRASA, 'amarillo', { dato: 'Dos piernas, dos caño
 f('heroes', 'heroe', 'Superhéroe con capa', NOCHE, 'sovietico', { giro: 0.3 });
 f('heroes', 'robot', 'Robot de vapor', AGUA, 'robot', { giro: 0.3 });
 
+// Personajes conocidos, en modelos hechos por fans. `de` es la serie.
+f('anime', 'nube', 'Goku en la nube Kinton', CIELO, 'nube', { de: 'Dragon Ball', dato: 'A la nube solo puede subirse quien tiene el corazón puro.', giro: 0.35, alza: 0.08, e: 0.95 });
+f('anime', 'goku', 'Goku', CIELO, 'goku', { de: 'Dragon Ball', giro: 0.3 });
+f('anime', 'gokuui', 'Goku, Ultra Instinto', UVA, 'gokuui', { de: 'Dragon Ball', giro: 0.3 });
+f('anime', 'shenron', 'Shenron', NOCHE, ['shenron', 'esferas'], { de: 'Dragon Ball', giro: 0.35 });
+f('anime', 'freezer', 'Freezer', ESPACIO, 'freezer', { de: 'Dragon Ball', giro: 0.35 });
+f('anime', 'majinbuu', 'Majin Buu', AGUA, 'majinbuu', { de: 'Dragon Ball', giro: 0.25 });
+f('anime', 'a18', 'Androide 18', AMANECER, 'a18', { de: 'Dragon Ball', giro: 0.3 });
+f('anime', 'zoro', 'Roronoa Zoro', BRASA, 'zoro', { de: 'One Piece', dato: 'Pelea con tres espadas: una en cada mano y otra en la boca.', giro: 0.2, alza: 0.12 });
+f('anime', 'luffy', 'Monkey D. Luffy', CIELO, 'luffy', { de: 'One Piece', giro: 0.3 });
+f('anime', 'usopp', 'Usopp', AMANECER, 'usopp', { de: 'One Piece', giro: 0.3 });
+f('anime', 'chopper', 'Tony Tony Chopper', CHICLE, 'chopper', { de: 'One Piece', giro: 0.35 });
+f('anime', 'jinbe', 'Jinbe', HIELO, 'jinbe', { de: 'One Piece', giro: 0.3 });
+f('anime', 'merry', 'Going Merry', AGUA, 'merry', { de: 'One Piece', giro: 0.8, alza: 0.14 });
+f('anime', 'narutos', 'Naruto y sus clones', SELVA, 'narutos', { de: 'Naruto', dato: 'Dos de los tres son clones de sombra. No se sabe cuáles.', giro: 0.3, alza: 0.12 });
+f('anime', 'itachi', 'Itachi Uchiha', HIELO, 'itachi', { de: 'Naruto', giro: 0.35 });
+f('anime', 'madara', 'Madara Uchiha', AMANECER, 'madara', { de: 'Naruto', giro: 0.35 });
+f('anime', 'hashirama', 'Las mil manos de Hashirama', SELVA, 'hashirama', { de: 'Naruto', giro: 0.35 });
+f('anime', 'ramen', 'Ramen Ichiraku', NOCHE, 'ramen', { de: 'Naruto', giro: 0.5, alza: 0.2 });
+f('anime', 'ichigo', 'Ichigo, Hollow completo', VINO, 'ichigo', { de: 'Bleach', dato: 'En esto se convierte cuando pierde el control contra Ulquiorra.', giro: 0.3 });
+f('anime', 'kon', 'Kon', LILA, 'kon', { de: 'Bleach', giro: 0.3 });
+f('anime', 'cincohojas', 'Las espadas de Asta', HIELO, ['trebol', 'espadas'], { de: 'Black Clover', dato: 'El trébol de cinco hojas marca su grimorio. De ahí saca espadas que anulan la magia.', giro: 0.25, alza: 0.04 });
+f('anime', 'nero', 'Nero', CHICLE, 'nero', { de: 'Black Clover', giro: 0.35 });
+f('anime', 'charmy', 'Charmy Pappitson', AMANECER, 'charmy', { de: 'Black Clover', giro: 0.1 });
+f('anime', 'titan', 'El Titán Colosal', AMANECER, ['coloso', 'muro'], { de: 'Attack on Titan', dato: 'El muro mide 50 metros. Él, 60.', giro: 0.2, alza: 0.1 });
+f('anime', 'mikasa', 'Mikasa Ackerman', CIELO, 'mikasa', { de: 'Attack on Titan', giro: 0.3 });
+f('anime', 'igris', 'Igris', UVA, 'igris', { de: 'Solo Leveling', dato: 'Jinwoo tiene que vencerlo para cambiar de clase. Después pelea a su lado, como sombra.', giro: 0.35 });
+f('anime', 'dagas', 'La Ira de Kamish', CARBON, 'dagas', { de: 'Solo Leveling', giro: 0.3 });
+f('anime', 'rudeus', 'Rudeus Greyrat', CIELO, 'rudeus', { de: 'Mushoku Tensei', dato: 'Su bastón se llama Aqua Heartia. Se lo regalaron cuando cumplió diez años.', giro: 0.3, alza: 0.14 });
+f('anime', 'roxy', 'Roxy Migurdia', LILA, 'roxy', { de: 'Mushoku Tensei', giro: 0.3 });
+f('anime', 'rengoku', 'Kyojuro Rengoku', NOCHE, 'rengoku', { de: 'Demon Slayer', dato: 'Es el Pilar de la Llama. Por eso su capa termina en fuego.', giro: 0.35 });
+f('anime', 'tanjiro', 'Tanjiro Kamado', HIELO, 'tanjiro', { de: 'Demon Slayer', giro: 0.35 });
+f('anime', 'nezuko', 'Nezuko Kamado', SELVA, 'nezuko', { de: 'Demon Slayer', giro: -0.1 });
+f('anime', 'inosuke', 'Inosuke Hashibira', AGUA, 'inosuke', { de: 'Demon Slayer', giro: 0.15 });
+f('anime', 'saitama', 'Saitama', AGUA, 'saitama', { de: 'One Punch Man', dato: 'Gana todas las peleas de un golpe, y por eso se aburre.', giro: 0.35 });
+f('anime', 'eva', 'EVA-01', BRASA, 'eva', { de: 'Neon Genesis Evangelion', dato: 'Parece un robot, pero debajo de la armadura hay un ser vivo.', giro: 0.35 });
+f('anime', 'totoro', 'Totoro', SELVA, 'totoro', { de: 'Mi vecino Totoro', dato: 'La película es de 1988. Desde entonces es la imagen de Studio Ghibli.', giro: 0.3, alza: 0.14 });
+f('anime', 'ryuk', 'Ryuk', HIELO, 'ryuk', { de: 'Death Note', giro: 0.35 });
+f('anime', 'alphonse', 'Alphonse Elric', TIERRA, 'alphonse', { de: 'Fullmetal Alchemist', giro: 0.35 });
+f('anime', 'guts', 'La armadura del Berserker', VINO, 'guts', { de: 'Berserk', giro: 1.7 });
+f('anime', 'santuario', 'Santuario Malévolo', CARBON, 'santuario', { de: 'Jujutsu Kaisen', giro: 0.4, alza: 0.16 });
+f('anime', 'denji', 'Denji y Pochita', AGUA, 'denji', { de: 'Chainsaw Man', giro: 0.3 });
+f('anime', 'killua', 'Killua Zoldyck', NOCHE, 'killua', { de: 'Hunter × Hunter', giro: -0.5 });
+f('anime', 'anya', 'Anya Forger', CIELO, 'anya', { de: 'Spy × Family', giro: 0.3 });
+f('anime', 'megumin', 'Megumin', AMANECER, 'megumin', { de: 'KonoSuba', giro: 0.3 });
+// Personajes originales.
 f('anime', 'espadachin', 'El espadachín', LILA, 'espadachin', { dato: 'La espada mide casi lo que él.', giro: 0.2 });
 f('anime', 'milch', 'Magical Milch', CHICLE, 'milch', { dato: 'Chica mágica original de Kawatan, con sus estrellas y sus alitas.', giro: 0.2 });
 f('anime', 'mayumi', 'Mayumi', BRASA, 'mayumi', { dato: 'Samurái a media pelea, con el pelo al viento. La creó SurplusBun.', giro: 0.6 });

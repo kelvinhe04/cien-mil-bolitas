@@ -10,6 +10,7 @@ import { suelta } from './formas/forma';
 import { FUENTE } from './formas/letras';
 import { Estudio } from './estudio';
 import { Sonido } from './sonido';
+import { Cursor } from './cursor';
 import { montaPagina } from './pagina';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
@@ -126,6 +127,7 @@ function acerca(quiere: number, i: number, j: number) {
 
 const estudio = new Estudio({ vista, aviso, sacude: (f) => sacude(f), graba, imagen });
 const sonido = new Sonido($('#sonido'));
+const cursor = new Cursor(() => estudio.punta(), calmado);
 
 // ——— puntero ———
 const raton = { x: innerWidth / 2, y: innerHeight / 2, vivo: 0, quieto: 9, preso: 0, apretado: false, dentro: false };
@@ -387,6 +389,6 @@ async function arranca() {
 }
 
 if (prueba) Object.assign(window, {
-  bolitas: { cam, enjambre, estudio, vista, ESCENAS, avanza, lista, ir, pide, quieta: (t: number) => { T = t; salto = null; }, va: (s: number) => { const i = Math.floor(s), f = s - i; scrollTo({ top: i >= ULTIMA ? topes[ULTIMA] : f ? topes[i] + (topes[i + 1] - topes[i]) * (ESPERA[i] + f * (1 - ESPERA[i])) : altura(i), behavior: 'instant' }); }, get T() { return T; }, get salto() { return salto; }, ULTIMA },
+  bolitas: { cam, enjambre, estudio, cursor, vista, ESCENAS, avanza, lista, ir, pide, quieta: (t: number) => { T = t; salto = null; }, va: (s: number) => { const i = Math.floor(s), f = s - i; scrollTo({ top: i >= ULTIMA ? topes[ULTIMA] : f ? topes[i] + (topes[i + 1] - topes[i]) * (ESPERA[i] + f * (1 - ESPERA[i])) : altura(i), behavior: 'instant' }); }, get T() { return T; }, get salto() { return salto; }, ULTIMA },
 });
 arranca();

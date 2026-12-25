@@ -80,7 +80,7 @@ const TINTES: Record<Capitulo, { fondo: Fondo; tonos: string[]; mezcla?: boolean
 };
 const RECORRIDO: Record<Capitulo, string[]> = {
   heroes: ['ciudad', 'kiiro', 'armadura', 'mecha'],
-  anime: ['espadachin', 'milch', 'mayumi', 'patada'],
+  anime: ['nube', 'zoro', 'narutos', 'ichigo', 'cincohojas', 'titan', 'igris', 'rudeus', 'rengoku', 'saitama', 'eva', 'totoro'],
   leyendas: ['dragonvuela', 'serpiente', 'samurai', 'fenix'],
   animales: ['tigre', 'dinosaurios', 'ballenaazul'],
   paises: ['eiffel', 'taj', 'libertad', 'chichen', 'moai', 'opera'],

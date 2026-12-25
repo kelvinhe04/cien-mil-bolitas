@@ -86,6 +86,60 @@ const luna = (T) => {
   return new T.Mesh(g, new T.MeshStandardMaterial());
 };
 
+// ——— Personajes que vienen sin color o a medias ———
+const llano = (a, b) => { const r = rampa(a, b); return (k) => r(k); };
+/** Pinta por el nombre del material: [patrón, tono oscuro, tono claro]. */
+const porPieza = (l) => { const t = l.map(([p, ...h]) => [p, typeof h[0] === 'function' ? h[0] : llano(h[0], h[1] ?? h[0])]); return (c, x, y, z, n, q, a) => { for (const [p, f] of t) if (p.test(q)) return f(0.55 + n.y * 0.3 + (a() - 0.5) * 0.5, x, y, z, a); return c; }; };
+const llamas = (k, x, y, z, a) => { const g = Math.atan2(z, x), alto = 0.44 + 0.075 * Math.abs(Math.sin(g * 7)) + 0.03 * Math.sin(g * 17); return y > alto + 0.05 ? mez([214, 206, 198], [255, 252, 244], k) : rampa('#d2261a', '#ff7a1c', '#ffd23e')((y - alto + 0.17) / 0.22 + (a() - 0.5) * 0.1); };
+const PIEL = ['#d9a27c', '#ffdcbe'];
+const deRengoku = porPieza([
+  [/hair_2/, '#a81f12', '#ee4a22'], [/hair_[13]|blow|eyesfur/, (k, x, y) => rampa('#e8541e', '#ffb21f', '#ffe26a')((y - 0.68) * 3.2 + (k - 0.5) * 0.3)],
+  [/face|lips/, ...PIEL], [/F_cloth|leg3/, llamas], [/cloth3|cloth5|sword5/, '#c98f2a', '#ffdf83'], [/cloth4/, '#cfc6b6', '#fffaf0'], [/cloth[12]/, '#23222c', '#5a5868'],
+  [/sword[13]/, '#c9beb0', '#fff8ec'], [/sword[24]/, '#b3261a', '#ff8a34'], [/leg1/, '#cfc6b6', '#fffaf0'], [/leg2/, '#7c5630', '#c99a5e'],
+  [/eye_white|eye_hi/, '#ffffff'], [/eye_black/, '#16110f'], [/eye_yellow/, '#ffc62e'], [/eye_red/, '#e0301c'],
+]);
+const deA18 = porPieza([
+  [/hair|blow|eyesfur/, '#c99a35', '#ffeb9c'], [/lips/, '#d9626a'], [/face/, ...PIEL], [/clothB2/, (k, x, y, z) => (Math.sin((Math.abs(x) * 0.6 + y) * 170) > 0 ? mez([24, 25, 33], [72, 74, 88], k) : mez([206, 204, 208], [255, 255, 255], k))],
+  [/clothB1/, '#2a4a80', '#7fa8de'], [/skirt_cloth3/, '#b98f45', '#e8c987'], [/cloth2|cloth1/, '#2f528c', '#86aee2'], [/boot_belt/, '#5a3018', '#b8753f'], [/boot_cloth3/, '#2a1a12', '#5a3b28'], [/belt_belt/, '#4a2a18', '#8f5a34'],
+  [/gold/, '#c98f2a', '#ffe08a'], [/eye_white|eye_hi/, '#ffffff'], [/eye_black/, '#14141a'], [/eye_blue/, '#4aa3e8'], [/material/, '#1c1d26', '#5b5e74'],
+]);
+const deDenji = porPieza([
+  [/hair/, '#c98a1e', '#ffe07a'], [/Cube008_Material/, '#d2601c', '#ffab5e'], [/metal1/, '#33343c', '#8c8f9c'], [/metal_/, '#8f97a6', '#f2f5fa'], [/bag1/, '#4c3a30', '#9c7f68'], [/tie/, '#14151c', '#3f424f'], [/pants/, '#23283a', '#5a6280'],
+  [/head/, ...PIEL], [/shirt|shoe/, '#c3c6d2', '#ffffff'], [/Dress/, '#7c2f2a', '#c9574a'], [/eyes/, '#8a5a24'], [/Cube.024__0/, '#e9e9ee', '#ffffff'],
+]);
+const placas = rampa('#3a060d', '#a5152a', '#f05a4c'), acero = rampa('#12131c', '#454b62', '#b4bfd8');
+const deIgris = (c, x, y, z, n, q, a) => {
+  const k = 0.42 + n.y * 0.28 + (mancha(x, y, z, 22, a) - 0.5) * 0.5;
+  if (/lambert1/.test(q)) return mez([150, 70, 255], [236, 208, 255], a());
+  if (/head1|pCube(9|10)_/.test(q)) return y > 0.8 || /pCube/.test(q) ? placas(k + 0.12) : mez(placas(k), acero(k), suave(0.55, 0.74, y));
+  return /polySurface43|pPlane/.test(q) ? placas(k) : acero(k);
+};
+const deDagas = (c, x, y, z, n, q, a) => rampa('#17101f', '#4a2470', '#a85cf0', '#f0d8ff')(0.12 + suave(0.25, 1, y) * 0.62 + (mancha(x, y, z, 30, a) - 0.5) * 0.5);
+const deRyuk = (c, x, y, z, n, q, a) => {
+  const k = 0.45 + n.y * 0.25 + (mancha(x, y, z, 26, a) - 0.5) * 0.6, e = Math.hypot(Math.abs(x) - 0.0215, y - 0.839), boca = Math.abs(y - 0.786 - 9 * x * x);
+  if (y > 0.735 && Math.abs(x) < 0.075 && z > 0.028 && y < 0.888 - 14 * x * x) { // la cara, blanca, con los ojos amarillos
+    if (e < 0.0125) return e < 0.0048 ? [176, 22, 26] : mez([255, 196, 40], [255, 236, 130], a());
+    if (e < 0.018) return [30, 30, 42];
+    if (Math.abs(x) < 0.037 && boca < 0.0155) return boca < 0.0075 ? mez([214, 206, 178], [250, 246, 226], a()) : [26, 22, 30];
+    return rampa('#8b93ab', '#c9d0e0', '#f4f6fb')(k + 0.15);
+  }
+  return y > 0.76 && Math.abs(x) < 0.1 ? rampa('#07080d', '#1c2030', '#5b6688')(k) : rampa('#0e0f16', '#2f3346', '#8088a6')(k);
+};
+/** Un disco de hierba: briznas sueltas sobre un suelo apenas ondulado. */
+const pasto = (n = 9000, alto = 0.07) => (T) => {
+  const p = [], v = (r, g, y) => p.push(r * Math.cos(g), y, r * Math.sin(g));
+  for (let i = 0; i < 90; i++) { const g = (i / 90) * 6.2832, h = ((i + 1) / 90) * 6.2832; v(0, 0, 0); v(1, h, -0.02); v(1, g, -0.02); }
+  for (let i = 0; i < n; i++) {
+    const r = Math.sqrt(h3(i, 1, 7)) * 0.985, g = h3(i, 2, 7) * 6.2832, d = h3(i, 3, 7) * 6.2832, y = alto * (0.45 + 0.8 * h3(i, 4, 7)), x = r * Math.cos(g), z = r * Math.sin(g), w = 0.011;
+    p.push(x - w * Math.cos(d), 0, z - w * Math.sin(d), x + w * Math.cos(d), 0, z + w * Math.sin(d), x + (h3(i, 5, 7) - 0.5) * 0.07, y, z + (h3(i, 6, 7) - 0.5) * 0.07);
+  }
+  const g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(new Float32Array(p), 3)); g.computeVertexNormals();
+  return new T.Mesh(g, new T.MeshStandardMaterial({ side: T.DoubleSide }));
+};
+const verde = (c, x, y, z, n, q, a) => rampa('#245a1c', '#5aa032', '#b9dc62')(0.2 + y * 9 + (nubes(x * 9, 0, z * 9) - 0.5) * 0.5 + (a() - 0.5) * 0.3);
+/** Coloca algo de largo 1 para que su mitad caiga en (x, y) ya inclinado `g` grados. */
+const cruza = (g, x, y, z, l = 1) => { const r = g * Math.PI / 180; return { gira: [0, 0, g], mide: l, en: [x + (l / 2) * Math.sin(r), y - (l / 2) * Math.cos(r), z] }; };
+
 export const FIGURAS = {
   // ——— héroes ———
   heroe: { de: 'obja/sovietico.glb', pinta: capa },
@@ -99,6 +153,66 @@ export const FIGURAS = {
   ] },
 
   // ——— anime ———
+  goku: { de: 'obja/an-goku.glb', quita: /alternative/ },
+  gokuui: { de: 'obja/an-gokuui.glb', quita: /Energy|Cube__0/ },
+  nube: { de: 'obja/an-nube.glb' },
+  majinbuu: { de: 'obja/an-majinbuu.glb' },
+  freezer: { de: 'obja/an-freezer.glb', solo: /freezer|ZBrush/ },
+  shenron: { partes: [
+    { de: 'obja/an-shenron.glb', quita: /Star/, mide: 1, en: [0, 0.03, 0], pinta: sube(1.35) },
+    { de: 'obja/an-esferas.glb', mide: 0.5, en: [0, 0, 0], fino: 1.3 },
+  ] },
+  a18: { de: 'obja/an-a18.glb', pinta: deA18 },
+  luffy: { de: 'obja/an-luffy.glb' },
+  zoro: { de: 'obja/an-zoro.glb' },
+  usopp: { de: 'obja/an-usopp.glb' },
+  chopper: { de: 'obja/an-chopper.glb' },
+  jinbe: { de: 'obja/an-jinbe.glb' },
+  merry: { de: 'obja/an-merry.glb' },
+  narutos: { de: 'obja/an-narutos.glb', quita: /Object_10\b|Material\.001/, t: 0, mueve: {} },
+  itachi: { de: 'obja/an-itachi.glb' },
+  madara: { de: 'obja/an-madara.glb', quita: /Sphere_for/ },
+  hashirama: { de: 'obja/an-hashirama.glb', pinta: (c, x, y, z, n, q, a) => mez(sube(1.5)(c), rampa('#5a3218', '#b8763a', '#f0c98a')(0.4 + n.z * 0.35 + (a() - 0.5) * 0.4), 0.62) },
+  ramen: { de: 'obja/an-ramen.glb' },
+  ichigo: { de: 'obja/an-ichigo.glb', quita: /material_5/ },
+  kon: { de: 'obja/an-kon.glb' },
+  nero: { de: 'obja/an-nero.glb', quita: /Outline/ },
+  charmy: { de: 'obja/an-charmy.glb', quita: /Rev_|wood/ },
+  cincohojas: { partes: [
+    { de: 'obja/an-trebol.glb', giro: [90, 0, 0], mide: 0.86, en: [0, 0.08, -0.06], pinta: (c, x, y, z, n, q, a) => rampa('#0a0c0c', '#1d2a22', '#4d6b52')(Math.hypot(x, y - 0.5) * 1.7 + (nubes(x * 12, y * 12, 3) - 0.5) * 0.7 + (a() - 0.5) * 0.15) },
+    { de: 'obja/an-espadas.glb', solo: /Danma/, ...cruza(-38, 0, 0.5, 0.03, 1.12), fino: 1.3, pinta: sube(1.8) },
+    { de: 'obja/an-espadas.glb', solo: /Shukuma/, ...cruza(38, 0, 0.5, -0.12, 1.02), fino: 1.5, pinta: sube(1.6) },
+  ] },
+  titan: { partes: [
+    { de: 'obja/an-muro.glb', mide: 1.3, corta: (x) => Math.abs(x) > 0.5 },
+    { de: 'obja/an-coloso.glb', mide: 1.24, en: [0, 0, -0.36], fino: 1.3, pinta: sube(1.3) },
+  ] },
+  mikasa: { de: 'obja/an-mikasa.glb' },
+  igris: { de: 'obja/an-igris.glb', pinta: deIgris },
+  dagas: { de: 'obja/an-dagas.glb', giro: [90, 0, 0], pinta: deDagas },
+  rudeus: { candidatas: 1600000, partes: [
+    { de: 'obja/an-rudeus.glb', quita: /outline|black_trans|material_13|ground|grass|Object_(9|11|13|15|17|19|21|23|24|25|28)\b/, mide: 1, en: [0.05, 0.01, 0] },
+    { crea: pasto(), mide: 0.78, fino: 0.8, pinta: verde },
+  ] },
+  roxy: { de: 'obja/an-roxy.glb', pinta: (c, x, y, z, n, q, a) => (/HairMat/.test(q) ? rampa('#2a4f94', '#5d93dc', '#b9dbfa')(0.45 + n.y * 0.25 + (a() - 0.5) * 0.6) : c) },
+  saitama: { de: 'obja/an-saitama.glb', quita: /outline/ },
+  nezuko: { de: 'obja/an-nezuko.glb', quita: /outline/i },
+  tanjiro: { de: 'obja/an-tanjiro.glb' },
+  rengoku: { de: 'obja/an-rengoku.glb', pinta: deRengoku },
+  inosuke: { de: 'obja/an-inosuke.glb', quita: /outline/i },
+  killua: { de: 'obja/an-killua.glb' },
+  totoro: { partes: [
+    { de: 'obja/an-totoro.glb', quita: /grass/, mide: 0.95, en: [0, 0.01, 0], pinta: sube(1.25) },
+    { crea: pasto(), mide: 1, fino: 0.8, pinta: verde },
+  ] },
+  anya: { de: 'obja/an-anya.glb', quita: /Outline/ },
+  megumin: { de: 'obja/an-megumin.glb', quita: /outline/i },
+  eva: { de: 'obja/an-eva.glb', solo: /Torso|Hand|HDS|LEGS|Eva(Gr|Vil|Or|Bl|Dop)|Carbon/, quita: /Cylinder|Retopo_Circle|cell|eva01004/ },
+  alphonse: { de: 'obja/an-alphonse.glb', quita: /GROUD/ },
+  guts: { de: 'obja/an-guts.glb', pinta: sube(1.7) },
+  denji: { de: 'obja/an-denji.glb', pinta: deDenji },
+  ryuk: { de: 'obja/an-ryuk.glb', pinta: deRyuk },
+  santuario: { de: 'obja/an-santuario.glb' },
   espadachin: { de: 'obja/espadachin.glb' },
   milch: { de: 'obja/milch.glb' },
   merku: { de: 'obja/merku.glb' },

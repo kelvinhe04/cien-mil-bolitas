@@ -9,7 +9,7 @@ import { type Malla, deArchivo, riega } from './formas/modelo';
 import { repinta, trae, viste } from './formas/figura';
 import { perla } from './formas/ejemplo';
 import { type Escena, type Vista, compon, esClaro } from './historia';
-import { CAPITULOS, type Capitulo, FIGURAS, type Fondo, NOCHE, figura } from './figuras';
+import { CAPITULOS, type Capitulo, FIGURAS, type Figura, type Fondo, NOCHE, figura } from './figuras';
 import { CREDITOS } from './creditos';
 import { el, enlace, licencia } from './pagina';
 import { PALETAS, aHex, deHex, enRampa, oscuro, tinte, tonosDe } from './color';
@@ -225,6 +225,8 @@ export class Estudio {
   }
   private montonC: Uint8Array = new Uint8Array(0);
   private grosor() { return this.val('#grosor'); }
+  /** Color y tamaño del trazo en pantalla, para el cursor. */
+  punta() { return { color: this.lapiz, radio: (this.grosor() * this.f.vista.h) / 20 }; }
 
   /** Cubre con bolitas el tramo entre dos puntos de la hoja. */
   private tramo(x0: number, y0: number, x1: number, y1: number, g: number, color: string) {
@@ -371,13 +373,15 @@ export class Estudio {
       b.setAttribute('aria-pressed', String(c.id === this.grupo));
       return b;
     }));
-    $('#galeria').replaceChildren(...FIGURAS.filter((o) => o.cap === this.grupo).map((o) => {
-      const b = el('label', 'miniatura'), i = el('input'), im = el('img');
-      i.type = 'radio'; i.name = 'objeto'; i.value = o.id; i.checked = o.id === this.objeto;
+    // Los personajes de anime van por serie; las que tienen uno solo, juntas.
+    const suyas = FIGURAS.filter((o) => o.cap === this.grupo), serie = (o: Figura) => (this.grupo !== 'anime' ? '' : !o.de ? 'Originales' : suyas.filter((x) => x.de === o.de).length > 1 ? o.de : 'Más series');
+    $('#galeria').replaceChildren(...suyas.flatMap((o, i) => {
+      const b = el('label', 'miniatura'), boton = el('input'), im = el('img'), nueva = serie(o);
+      boton.type = 'radio'; boton.name = 'objeto'; boton.value = o.id; boton.checked = o.id === this.objeto;
       im.src = `${import.meta.env.BASE_URL}img/figuras/${o.id}.webp`; im.alt = o.nombre; im.width = im.height = 160; im.loading = 'lazy'; im.draggable = false;
       b.title = o.nombre;
-      b.append(i, im);
-      return b;
+      b.append(boton, im);
+      return nueva && (!i || nueva !== serie(suyas[i - 1])) ? [el('p', 'serie', nueva), b] : [b];
     }));
     this.pintaFicha();
   }

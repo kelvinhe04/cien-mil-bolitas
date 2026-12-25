@@ -14,8 +14,11 @@ export function enlace(texto: string, a: string) {
   e.href = a; e.target = '_blank'; e.rel = 'noopener';
   return e;
 }
-const CC = 'https://creativecommons.org/licenses/by/4.0/deed.es';
-export const licencia = (c: Credito): Node | string => (c.lic.startsWith('CC BY') ? enlace(c.lic, CC) : c.lic);
+/** «CC BY-SA 4.0» lleva a su página de Creative Commons. */
+export function licencia(c: Credito): Node | string {
+  const cc = /^CC (BY(?:-SA)?) 4\.0$/.exec(c.lic);
+  return cc ? enlace(c.lic, `https://creativecommons.org/licenses/${cc[1].toLowerCase()}/4.0/deed.es`) : c.lic;
+}
 
 export function montaPagina(escenas: Escena[]) {
   const estudio = document.querySelector('#estudio')!;

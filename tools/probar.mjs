@@ -25,6 +25,18 @@ const llega = (p, i, ms = 20000) => p.waitForFunction((i) => Math.abs(bolitas.T 
 const donde = (p, id) => p.evaluate((id) => bolitas.ESCENAS.findIndex((e) => e.id === id), id);
 const aHash = (g) => '#e=' + Buffer.from(JSON.stringify(g)).toString('base64url');
 
+async function abreTodas(cuales, son) {
+  const p = await abre(); await entra(p);
+  let n = 0;
+  for (const g of (await p.locator('#grupos button').evaluateAll((x) => x.map((e) => e.dataset.grupo))).filter(cuales)) {
+    await p.click(`#grupos [data-grupo=${g}]`);
+    const l = await p.locator('#galeria input').evaluateAll((x) => x.map((e) => e.value));
+    ve(await p.locator('#galeria img').evaluateAll(async (x) => { x.forEach((i) => (i.loading = 'eager')); await Promise.all(x.map((i) => i.decode())); return x.every((i) => i.naturalWidth === 160); }), `miniaturas de ${g}`);
+    for (const id of l) { await p.locator(`#galeria input[value="${id}"]`).check({ force: true }); await p.waitForFunction((id) => bolitas.estudio.objeto === id && !bolitas.estudio.ocupado, id); await p.waitForTimeout(160); n++; }
+  }
+  await p.waitForTimeout(1500); ve(n === son, `${n} figuras abren en el estudio`);
+}
+
 const pruebas = {
   async palabra() {
     const p = await abre(); await entra(p);
@@ -202,23 +214,25 @@ const pruebas = {
     await p.unroute('**/figuras/taj.bin*'); await p.evaluate((i) => bolitas.va(i + 1), i); await llega(p, i + 1, 15000);
     ve(roto === 0, 'si una figura no carga, el recorrido sigue');
   },
-  async galeria() {
-    const p = await abre(); await entra(p);
-    const ids = await p.locator('#grupos button').count();
-    let n = 0;
-    for (let g = 0; g < ids; g++) {
-      await p.locator('#grupos button').nth(g).click();
-      const l = await p.locator('#galeria input').evaluateAll((x) => x.map((e) => e.value));
-      ve(await p.locator('#galeria img').evaluateAll(async (x) => { await Promise.all(x.map((i) => i.decode())); return x.every((i) => i.naturalWidth === 160); }), `miniaturas del grupo ${g + 1}`);
-      for (const id of l) { await p.locator(`#galeria input[value="${id}"]`).check({ force: true }); await p.waitForFunction((id) => bolitas.estudio.objeto === id && !bolitas.estudio.ocupado, id); await p.waitForTimeout(160); n++; }
-    }
-    await p.waitForTimeout(1500); ve(n === 83, `${n} figuras abren en el estudio`);
+  galeria: () => abreTodas((g) => g !== 'anime', 76),
+  animes: () => abreTodas((g) => g === 'anime', 51),
+  async cursor() {
+    const p = await abre(), gesto = () => p.evaluate(() => bolitas.cursor.gesto), puesto = () => p.evaluate(() => !!document.querySelector('#cursor:popover-open') || getComputedStyle(document.body).cursor.includes('url('));
+    const sobre = async (s, que) => { const c = await p.locator(s).first().boundingBox(); await p.mouse.move(c.x + c.width / 2 - 20, c.y + c.height / 2); await p.mouse.move(c.x + c.width / 2, c.y + c.height / 2, { steps: 4 }); await p.waitForTimeout(150); ve((await gesto()) === que, `cursor «${que}» sobre ${s}`); };
+    await p.mouse.move(300, 300); await p.mouse.move(420, 260, { steps: 5 }); await p.waitForTimeout(200);
+    ve((await gesto()) === 'flecha' && (await puesto()), 'el cursor es de bolitas');
+    await sobre('#ir', 'boton'); await entra(p);
+    await p.mouse.move(700, 400); await p.mouse.move(720, 420, { steps: 3 }); await p.waitForTimeout(150); ve((await gesto()) === 'girar', 'sobre la figura avisa que se puede girar');
+    await p.mouse.down(); await p.mouse.move(760, 420, { steps: 3 }); await p.waitForTimeout(150); ve((await gesto()) === 'agarrar', 'al arrastrarla se juntan'); await p.mouse.up();
+    await p.click('#t-palabra'); await sobre('#palabra', 'texto'); await p.click('#t-dibujo'); await sobre('#grosor', 'lados');
+    const m = await abre({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await m.touchscreen.tap(200, 400); await m.waitForTimeout(300);
+    ve(!(await m.evaluate(() => !!document.querySelector('#cursor:popover-open') || document.documentElement.classList.contains('con-cursor'))), 'con el dedo no sale');
   },
   async creditos() {
     const p = await abre(); await entra(p);
     await p.click('#ver-creditos'); await p.waitForTimeout(400); await foto(p, 'creditos');
     const l = await p.locator('#creditos li').allTextContents();
-    ve(l.length > 65 && l.every((t) => / de .+, (CC BY|CC0|dominio público|datos abiertos|uso libre)/i.test(t)), `${l.length} créditos, cada uno con autor y licencia`);
+    ve(l.length > 110 && l.every((t) => / de .+, (CC BY|CC0|dominio público|datos abiertos|uso libre)/i.test(t)), `${l.length} créditos, cada uno con autor y licencia`);
     ve(!l.some((t) => t.includes('@')), 'sin correos de nadie');
     await p.keyboard.press('Escape'); ve(!(await p.isVisible('#creditos')), 'se cierra con Escape');
   },
