@@ -228,6 +228,14 @@ const pruebas = {
     const m = await abre({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await m.touchscreen.tap(200, 400); await m.waitForTimeout(300);
     ve(!(await m.evaluate(() => !!document.querySelector('#cursor:popover-open') || document.documentElement.classList.contains('con-cursor'))), 'con el dedo no sale');
   },
+  async botones() {
+    const p = await abre(); await entra(p); const mal = [];
+    for (const width of [390, 700, 780, 860, 920, 1000, 1080, 1100, 1140, 1240, 1360, 1600]) {
+      await p.setViewportSize({ width, height: 800 }); await p.waitForTimeout(80);
+      if (await p.evaluate(() => { const L = [...document.querySelectorAll('.acciones button, #ver-creditos')].map((e) => e.getBoundingClientRect()); return L.some((a, i) => L.some((b, j) => j > i && Math.min(a.right, b.right) - Math.max(a.left, b.left) > -8 && Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top))); })) mal.push(width);
+    }
+    ve(!mal.length, mal.length ? `botones encimados a ${mal.join(', ')} px` : 'los botones del estudio no se enciman a ningún ancho');
+  },
   async icono() {
     const p = await abre();
     const l = await p.evaluate(() => Promise.all([...document.querySelectorAll('link[rel~=icon], link[rel=apple-touch-icon]')].map(async (e) => { const i = new Image(); i.src = e.href; await i.decode().catch(() => {}); return [e.rel, e.sizes.value, i.naturalWidth]; })));

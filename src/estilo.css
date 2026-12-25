@@ -181,6 +181,13 @@ dialog :focus-visible { outline-color: #17120f; }
 #aviso.ver, #aviso.fijo { opacity: 1; visibility: visible; translate: -50% 0; transition: opacity 0.25s, translate 0.25s; }
 .sin { position: relative; padding: 40vh 24px; text-align: center; }
 
+/* Donde los botones del estudio llegarían a «Créditos», se le guarda su sitio y los nombres se acortan. */
+@media (max-width: 1240px) { .acciones { right: calc(var(--margen) + 5rem); padding-right: 0; } }
+@media (max-width: 1080px), (max-aspect-ratio: 85/100) {
+  .largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .acciones button::first-letter { text-transform: uppercase; }
+}
+
 /* ——— pantallas verticales ——— */
 @media (max-width: 760px), (max-aspect-ratio: 85/100) {
   #barra { padding-block: 10px; }
@@ -188,10 +195,8 @@ dialog :focus-visible { outline-color: #17120f; }
   .panel { inset: auto 0 0; width: auto; height: 44svh; margin: 0; padding: 14px var(--margen) calc(18px + env(safe-area-inset-bottom)); gap: 16px; overscroll-behavior: contain; border-top: 1.5px solid var(--raya); }
   .panel h2 { font-size: 1.22rem; }
   .modos { justify-content: space-between; gap: 12px; }
-  .acciones { left: 0; bottom: calc(44svh + 4px); justify-content: space-between; flex-wrap: nowrap; gap: 14px; padding: 0 var(--margen); overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
+  .acciones { left: 0; right: 0; bottom: calc(44svh + 4px); justify-content: space-between; flex-wrap: nowrap; gap: 14px; padding: 0 var(--margen); overflow-x: auto; scrollbar-width: none; pointer-events: auto; }
   .acciones button { white-space: nowrap; font-size: 0.94rem; }
-  .acciones button::first-letter { text-transform: uppercase; }
-  .largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .creditos { bottom: auto; top: 48px; font-size: 0.94rem; }
   .galeria { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); }
   .grupos { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 18px; }
