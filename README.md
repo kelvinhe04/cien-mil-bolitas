@@ -165,6 +165,8 @@ Todos se convirtieron en bolitas. Algunos, además, se recortaron o se volvieron
 | [Yellow Heavy Robot 8K \[Download\]](https://sketchfab.com/3d-models/8fe08c70a9e1479e8d35d47e68b15afc) | Martark | CC BY 4.0 |
 | [ZORO](https://sketchfab.com/3d-models/554e124c17ee40bfbd4222a1a89e0036) | Boridian | CC BY 4.0 |
 
+El icono de la pestaña es una canica recortada de la foto [Balls of glass](https://commons.wikimedia.org/wiki/File:Balls_of_glass.jpg), de Haragayato. El recorte (`public/img/icono-*.png`) se comparte con la misma licencia, [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/deed.es).
+
 Los personajes de anime son de sus creadores y editoriales. Aquí salen en modelos hechos por fans, sin relación con las series. Las bolitas de Roxy (`public/figuras/roxy.bin`) se comparten con la misma licencia de su modelo, [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/deed.es).
 
 Las licencias CC BY 4.0 están en [creativecommons.org](https://creativecommons.org/licenses/by/4.0/deed.es). Los relieves usan [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/); sus fuentes están en la [lista de atribuciones de Tilezen](https://github.com/tilezen/joerd/blob/master/docs/attribution.md).

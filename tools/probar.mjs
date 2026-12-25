@@ -228,6 +228,13 @@ const pruebas = {
     const m = await abre({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }); await m.touchscreen.tap(200, 400); await m.waitForTimeout(300);
     ve(!(await m.evaluate(() => !!document.querySelector('#cursor:popover-open') || document.documentElement.classList.contains('con-cursor'))), 'con el dedo no sale');
   },
+  async icono() {
+    const p = await abre();
+    const l = await p.evaluate(() => Promise.all([...document.querySelectorAll('link[rel~=icon], link[rel=apple-touch-icon]')].map(async (e) => { const i = new Image(); i.src = e.href; await i.decode().catch(() => {}); return [e.rel, e.sizes.value, i.naturalWidth]; })));
+    ve(l.length === 3 && l.every(([, s, w]) => w > 0 && (!s || s === `${w}x${w}`)), `iconos de ${l.map((x) => x[2]).join(', ')} px`);
+    await p.click('#ver-creditos').catch(() => {}); ve((await p.locator('#creditos').textContent()).includes('Haragayato'), 'la foto del icono está en los créditos');
+    ve(await p.locator('#creditos a[href$="/licenses/by-sa/2.5/deed.es"]').count() === 1 && await p.locator('#creditos a[href$="/licenses/by-sa/4.0/deed.es"]').count() === 1, 'cada licencia lleva a su versión');
+  },
   async creditos() {
     const p = await abre(); await entra(p);
     await p.click('#ver-creditos'); await p.waitForTimeout(400); await foto(p, 'creditos');

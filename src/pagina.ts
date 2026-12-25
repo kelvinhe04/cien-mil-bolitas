@@ -14,10 +14,10 @@ export function enlace(texto: string, a: string) {
   e.href = a; e.target = '_blank'; e.rel = 'noopener';
   return e;
 }
-/** «CC BY-SA 4.0» lleva a su página de Creative Commons. */
+/** «CC BY-SA 2.5» lleva a su página de Creative Commons. */
 export function licencia(c: Credito): Node | string {
-  const cc = /^CC (BY(?:-SA)?) 4\.0$/.exec(c.lic);
-  return cc ? enlace(c.lic, `https://creativecommons.org/licenses/${cc[1].toLowerCase()}/4.0/deed.es`) : c.lic;
+  const cc = /^CC (BY(?:-SA)?) (\d\.\d)$/.exec(c.lic);
+  return cc ? enlace(c.lic, `https://creativecommons.org/licenses/${cc[1].toLowerCase()}/${cc[2]}/deed.es`) : c.lic;
 }
 
 export function montaPagina(escenas: Escena[]) {
@@ -49,6 +49,6 @@ export function montaPagina(escenas: Escena[]) {
     }
     if (ul.children.length) cuerpo.append(el('h3', '', c.nombre), ul);
   }
-  const p = CREDITOS.perla;
-  cuerpo.append(el('h3', '', 'Pintura'), el('ul', '', el('li', '', enlace(p.titulo, p.url), ` de ${p.autor}, `, licencia(p))));
+  for (const [titulo, d] of [['Pintura', CREDITOS.perla], ['Icono de la pestaña, recortado de una foto', CREDITOS.icono]] as const)
+    cuerpo.append(el('h3', '', titulo), el('ul', '', el('li', '', enlace(d.titulo, d.url), ` de ${d.autor}, `, licencia(d))));
 }

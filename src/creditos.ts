@@ -126,4 +126,5 @@ export const CREDITOS: Record<string, Credito> = {
   usopp: l('ONE PIECE USOPP', 'kishi', '393627239d2d41f088d3ed92fda97659'),
   zoro: l('ZORO', 'Boridian', '554e124c17ee40bfbd4222a1a89e0036'),
   perla: l('La joven de la perla', 'Johannes Vermeer', 'https://commons.wikimedia.org/wiki/File:1665_Girl_with_a_Pearl_Earring.jpg', 'Dominio público'),
+  icono: l('Balls of glass', 'Haragayato', 'https://commons.wikimedia.org/wiki/File:Balls_of_glass.jpg', 'CC BY-SA 2.5'),
 };
