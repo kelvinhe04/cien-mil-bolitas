@@ -4,82 +4,66 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Cien mil bolitas</title>
-<meta name="description" content="Una página hecha con cien mil bolitas que se juntan en palabras, un mar, un mamut o tu propia foto. Una de ellas es tuya.">
+<meta name="description" content="Cien mil bolitas que se juntan en héroes, personajes de anime, dragones, monumentos, paisajes y en lo que tú quieras: tu palabra, tu foto o tu modelo 3D.">
 <meta name="theme-color" content="#0b1238">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Cien mil bolitas">
-<meta property="og:description" content="Se juntan en palabras, en un mar, en un mamut o en tu propia foto. Una de ellas es tuya.">
+<meta property="og:description" content="Se juntan en héroes, dragones, monumentos, paisajes y en tu propia foto.">
 <meta property="og:url" content="https://kelvinhe04.github.io/cien-mil-bolitas/">
 <meta property="og:image" content="https://kelvinhe04.github.io/cien-mil-bolitas/img/compartir.jpg">
-<meta property="og:locale" content="es_PA">
+<meta property="og:locale" content="es_LA">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="./img/icono.svg" type="image/svg+xml">
-  <script type="module" crossorigin src="./assets/index-bEOaN_fK.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-C2UiGuIL.css">
+  <script type="module" crossorigin src="./assets/index-CBbFrj2X.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-DsaDhHUN.css">
 </head>
 <body>
 <canvas id="lienzo" aria-hidden="true"></canvas>
 
 <header id="barra">
   <a href="#inicio" class="marca">Cien mil bolitas</a>
+  <details id="capitulos">
+    <summary id="capitulo">Capítulos</summary>
+    <div></div>
+  </details>
   <nav>
-    <button type="button" id="sonido" aria-pressed="false">Sonido</button>
-    <a href="#estudio" id="ir">Crear la tuya</a>
+    <button type="button" id="sonido" aria-pressed="false"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M4 9.5h3.5L12 6v12l-4.5-3.5H4z" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path class="ondas" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.6a7.6 7.6 0 0 1 0 10.8"/><path class="tacha" d="m16 9.5 5 5m0-5-5 5"/></svg><span>Sonido</span></button>
+    <a href="#estudio" id="ir">Crear</a>
   </nav>
 </header>
 
-<div id="etiqueta" aria-hidden="true"><span></span></div>
-
 <main>
-  <section id="inicio" data-escena="bolitas">
+  <section id="bolitas">
     <h1 class="solo-lector">Cien mil bolitas</h1>
-    <div class="texto abajo portada">
-      <p class="grande">Esta página está hecha con cien mil bolitas. Una es tuya.</p>
-      <fieldset id="tuya">
-        <legend>Elige de qué color es</legend>
-        <div class="colores"></div>
-      </fieldset>
+    <div class="texto portada">
+      <p class="grande">Son cien mil bolitas y pueden ser cualquier cosa.</p>
+      <p>Baja para ver en qué se convierten<span class="con-teclado">, o pasa de una a otra con las flechas del teclado</span>.</p>
     </div>
   </section>
 
-  <section data-escena="cuenta">
-    <h2 class="solo-lector">100 000</h2>
-    <div class="texto abajo"><p>Son todas las que hay. Al bajar no aparece ni desaparece ninguna: solo cambian de sitio.</p></div>
-  </section>
-
-  <section data-escena="boya"><h2 class="solo-lector">Boya</h2></section>
-  <section data-escena="mar"><div class="texto arriba"><p class="grande">En el mar, la tuya es una boya.</p></div></section>
-
-  <section data-escena="ojo"><h2 class="solo-lector">Ojo</h2></section>
-  <section data-escena="mamut"><div class="texto abajo"><p class="grande">En un mamut, es el ojo.</p><p>Es el esqueleto de un mamut lanudo de verdad, escaneado por el Smithsonian.</p></div></section>
-
-  <section data-escena="joya"><h2 class="solo-lector">Joya</h2></section>
-  <section data-escena="perla"><div class="texto medio"><p class="grande">En un cuadro de Vermeer, es la perla.</p><p>La joven de la perla, hacia 1665. Con tu foto se hace igual.</p></div></section>
-
-  <section data-escena="corazon"><h2 class="solo-lector">Corazón</h2></section>
-  <section data-escena="astronauta"><div class="texto medio"><p class="grande">En un astronauta, es el corazón.</p></div></section>
-
-  <section data-escena="sol"><h2 class="solo-lector">Sol</h2></section>
-  <section data-escena="galaxia"><div class="texto abajo"><p class="grande">En la Vía Láctea, es el Sol.</p><p>Una estrella más entre unos cien mil millones. Harían falta un millón de páginas como esta.</p></div></section>
-
-  <section data-escena="todo"><div class="texto centro"><p class="enorme">Y de cerca, lo es todo.</p></div></section>
-
-  <section id="estudio" data-escena="estudio" aria-labelledby="titulo-estudio">
+  <section id="estudio" aria-labelledby="titulo-estudio">
     <div class="panel" id="panel">
       <h2 id="titulo-estudio">Ahora acomódalas tú</h2>
       <p id="regalo" hidden>Te mandaron esto. Cámbialo o haz otro.</p>
 
       <div class="modos" role="tablist" aria-label="Qué quieres hacer con ellas">
+        <button role="tab" id="t-objeto" aria-controls="p-objeto" data-modo="objeto">Figuras</button>
         <button role="tab" id="t-palabra" aria-controls="p-palabra" data-modo="palabra">Palabra</button>
         <button role="tab" id="t-foto" aria-controls="p-foto" data-modo="foto">Foto</button>
         <button role="tab" id="t-dibujo" aria-controls="p-dibujo" data-modo="dibujo">Dibujo</button>
-        <button role="tab" id="t-objeto" aria-controls="p-objeto" data-modo="objeto">Objeto 3D</button>
       </div>
 
-      <div role="tabpanel" id="p-palabra" aria-labelledby="t-palabra">
+      <div role="tabpanel" id="p-objeto" aria-labelledby="t-objeto">
+        <div class="grupos" id="grupos" role="group" aria-label="Tipo de figura"></div>
+        <div class="galeria" id="galeria" role="radiogroup" aria-label="Figuras"></div>
+        <p class="ficha" id="ficha"></p>
+        <label class="boton">Subir un modelo 3D<input type="file" id="modelo" accept=".glb,.gltf,.obj,.stl,.ply"></label>
+        <p class="nota">GLB, OBJ, STL o PLY. Arrastra la escena para girarlo.</p>
+      </div>
+
+      <div role="tabpanel" id="p-palabra" aria-labelledby="t-palabra" hidden>
         <label for="palabra">Escribe algo</label>
         <textarea id="palabra" rows="2" maxlength="60" spellcheck="false">hola</textarea>
-        <p class="nota" id="nota-o">La primera «o» es tu bolita.</p>
       </div>
 
       <div role="tabpanel" id="p-foto" aria-labelledby="t-foto" hidden>
@@ -104,16 +88,9 @@
         </div>
       </div>
 
-      <div role="tabpanel" id="p-objeto" aria-labelledby="t-objeto" hidden>
-        <div class="fichas" id="galeria" role="radiogroup" aria-label="Objetos"></div>
-        <label class="boton">Subir un modelo<input type="file" id="modelo" accept=".glb,.gltf,.obj,.stl,.ply"></label>
-        <p class="nota">GLB, OBJ, STL o PLY. Arrastra la escena para girarlo.</p>
-      </div>
-
       <div class="ajustes">
         <div class="grupo"><span id="l-paleta">Bolitas</span><div class="muestras" id="paletas" role="radiogroup" aria-labelledby="l-paleta"></div></div>
         <div class="grupo"><span id="l-fondo">Fondo</span><div class="muestras" id="fondos" role="radiogroup" aria-labelledby="l-fondo"></div></div>
-        <div class="grupo"><span id="l-tuya">La tuya</span><div class="colores" id="tuya2" role="radiogroup" aria-labelledby="l-tuya"></div></div>
         <label class="barra-r"><span>Tamaño</span><input type="range" id="tamano" min="0" max="1" step="0.01" value="0.35"></label>
       </div>
     </div>
@@ -125,13 +102,17 @@
       <button type="button" id="video"><span class="largo">Grabar </span>video</button>
       <button type="button" id="enlace"><span class="largo">Copiar </span>enlace</button>
     </div>
-    <details class="creditos">
-      <summary>Créditos</summary>
-      <p>Mamut: <a href="https://3d.si.edu/">Smithsonian</a> (CC0). Astronauta: <a href="https://github.com/nasa/NASA-3D-Resources">NASA</a>. Gato, ballena, caballo y busto: <a href="https://polyhaven.com/models">Poly Haven</a> (CC0). La joven de la perla: Johannes Vermeer, dominio público. La idea de partida es <a href="https://uixmat.dev/">uixmat.dev</a>. <a href="https://github.com/kelvinhe04/cien-mil-bolitas">Código en GitHub</a>.</p>
-    </details>
+    <button type="button" class="creditos" id="ver-creditos">Créditos</button>
   </section>
 </main>
 
+<dialog id="creditos" aria-labelledby="titulo-creditos">
+  <div class="cabeza"><h2 id="titulo-creditos">Créditos</h2><button type="button" class="cerrar">Cerrar</button></div>
+  <p>Los modelos son de estas personas. Aquí están convertidos en bolitas y algunos, además, recortados o vueltos a pintar.</p>
+  <div class="lista"></div>
+  <p>La idea de partida es <a href="https://uixmat.dev/">uixmat.dev</a>. El <a href="https://github.com/kelvinhe04/cien-mil-bolitas">código está en GitHub</a>.</p>
+</dialog>
+<p id="cargando" aria-hidden="true">Juntando la figura…</p>
 <div id="soltar-aqui" hidden><p>Suelta aquí la foto o el modelo 3D</p></div>
 <p id="aviso" role="status" aria-live="polite"></p>
 <noscript><p class="sin">Esta página necesita JavaScript para mover las bolitas.</p></noscript>
