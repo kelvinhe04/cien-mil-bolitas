@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Cien mil bolitas</title>
+<meta name="description" content="Una página hecha con cien mil bolitas que se juntan en palabras, un mar, un mamut o tu propia foto. Una de ellas es tuya.">
+<meta name="theme-color" content="#0b1238">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Cien mil bolitas">
+<meta property="og:description" content="Se juntan en palabras, en un mar, en un mamut o en tu propia foto. Una de ellas es tuya.">
+<meta property="og:url" content="https://kelvinhe04.github.io/cien-mil-bolitas/">
+<meta property="og:image" content="https://kelvinhe04.github.io/cien-mil-bolitas/img/compartir.jpg">
+<meta property="og:locale" content="es_PA">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="./img/icono.svg" type="image/svg+xml">
+</head>
+<body>
+<canvas id="lienzo" aria-hidden="true"></canvas>
+
+<header id="barra">
+  <a href="#inicio" class="marca">Cien mil bolitas</a>
+  <nav>
+    <button type="button" id="sonido" aria-pressed="false">Sonido</button>
+    <a href="#estudio" id="ir">Crear la tuya</a>
+  </nav>
+</header>
+
+<div id="etiqueta" aria-hidden="true"><span></span></div>
+
+<main>
+  <section id="inicio" data-escena="bolitas">
+    <h1 class="solo-lector">Cien mil bolitas</h1>
+    <div class="texto abajo portada">
+      <p class="grande">Esta página está hecha con cien mil bolitas. Una es tuya.</p>
+      <fieldset id="tuya">
+        <legend>Elige de qué color es</legend>
+        <div class="colores"></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section data-escena="cuenta">
+    <h2 class="solo-lector">100 000</h2>
+    <div class="texto abajo"><p>Son todas las que hay. Al bajar no aparece ni desaparece ninguna: solo cambian de sitio.</p></div>
+  </section>
+
+  <section data-escena="boya"><h2 class="solo-lector">Boya</h2></section>
+  <section data-escena="mar"><div class="texto arriba"><p class="grande">En el mar, la tuya es una boya.</p></div></section>
+
+  <section data-escena="ojo"><h2 class="solo-lector">Ojo</h2></section>
+  <section data-escena="mamut"><div class="texto abajo"><p class="grande">En un mamut, es el ojo.</p><p>Es el esqueleto de un mamut lanudo de verdad, escaneado por el Smithsonian.</p></div></section>
+
+  <section data-escena="joya"><h2 class="solo-lector">Joya</h2></section>
+  <section data-escena="perla"><div class="texto medio"><p class="grande">En un cuadro de Vermeer, es la perla.</p><p>La joven de la perla, hacia 1665. Con tu foto se hace igual.</p></div></section>
+
+  <section data-escena="corazon"><h2 class="solo-lector">Corazón</h2></section>
+  <section data-escena="astronauta"><div class="texto medio"><p class="grande">En un astronauta, es el corazón.</p></div></section>
+
+  <section data-escena="sol"><h2 class="solo-lector">Sol</h2></section>
+  <section data-escena="galaxia"><div class="texto abajo"><p class="grande">En la Vía Láctea, es el Sol.</p><p>Una estrella más entre unas cien mil millones: un millón de páginas como esta.</p></div></section>
+
+  <section data-escena="todo"><div class="texto centro"><p class="enorme">Y de cerca, lo es todo.</p></div></section>
+
+  <section id="estudio" data-escena="estudio" aria-labelledby="titulo-estudio">
+    <div class="panel" id="panel">
+      <h2 id="titulo-estudio">Ahora acomódalas tú</h2>
+      <p id="regalo" hidden>Te mandaron esto. Cámbialo o haz otro.</p>
+
+      <div class="modos" role="tablist" aria-label="Qué quieres hacer con ellas">
+        <button role="tab" id="t-palabra" aria-controls="p-palabra" data-modo="palabra">Palabra</button>
+        <button role="tab" id="t-foto" aria-controls="p-foto" data-modo="foto">Foto</button>
+        <button role="tab" id="t-dibujo" aria-controls="p-dibujo" data-modo="dibujo">Dibujo</button>
+        <button role="tab" id="t-objeto" aria-controls="p-objeto" data-modo="objeto">Objeto 3D</button>
+      </div>
+
+      <div role="tabpanel" id="p-palabra" aria-labelledby="t-palabra">
+        <label for="palabra">Escribe algo</label>
+        <textarea id="palabra" rows="2" maxlength="60" spellcheck="false">hola</textarea>
+        <p class="nota" id="nota-o">La primera «o» es tu bolita.</p>
+      </div>
+
+      <div role="tabpanel" id="p-foto" aria-labelledby="t-foto" hidden>
+        <div class="fila">
+          <label class="boton fuerte">Elegir una foto<input type="file" id="foto" accept="image/*"></label>
+          <button type="button" class="boton" id="camara" aria-pressed="false">Usar la cámara</button>
+        </div>
+        <p class="nota">También puedes arrastrarla o pegarla. No se sube a ningún lado.</p>
+        <button type="button" class="boton" id="volumen">Darle volumen real</button>
+        <p class="nota" id="nota-volumen">Calcula qué está cerca y qué está lejos. La primera vez descarga 32 MB.</p>
+        <label class="barra-r"><span>Relieve</span><input type="range" id="relieve" min="0" max="1" step="0.01" value="0.5"></label>
+        <label class="barra-r" id="caja-recorte" hidden><span>Quitar el fondo</span><input type="range" id="recorte" min="0" max="0.9" step="0.01" value="0"></label>
+      </div>
+
+      <div role="tabpanel" id="p-dibujo" aria-labelledby="t-dibujo" hidden>
+        <p class="nota">Dibuja encima de la escena, con el mouse o con el dedo.</p>
+        <div class="colores" id="lapices" role="radiogroup" aria-label="Color del trazo"></div>
+        <label class="barra-r"><span>Grosor</span><input type="range" id="grosor" min="0.08" max="0.6" step="0.01" value="0.24"></label>
+        <div class="fila">
+          <button type="button" class="boton" id="deshacer">Deshacer</button>
+          <button type="button" class="boton" id="borrar">Borrar todo</button>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="p-objeto" aria-labelledby="t-objeto" hidden>
+        <div class="fichas" id="galeria" role="radiogroup" aria-label="Objetos"></div>
+        <label class="boton">Subir un modelo<input type="file" id="modelo" accept=".glb,.gltf,.obj,.stl,.ply"></label>
+        <p class="nota">GLB, OBJ, STL o PLY. Arrastra la escena para girarlo.</p>
+      </div>
+
+      <div class="ajustes">
+        <div class="grupo"><span id="l-paleta">Bolitas</span><div class="muestras" id="paletas" role="radiogroup" aria-labelledby="l-paleta"></div></div>
+        <div class="grupo"><span id="l-fondo">Fondo</span><div class="muestras" id="fondos" role="radiogroup" aria-labelledby="l-fondo"></div></div>
+        <div class="grupo"><span id="l-tuya">La tuya</span><div class="colores" id="tuya2" role="radiogroup" aria-labelledby="l-tuya"></div></div>
+        <label class="barra-r"><span>Tamaño</span><input type="range" id="tamano" min="0" max="1" step="0.01" value="0.35"></label>
+      </div>
+    </div>
+
+    <div class="acciones" id="acciones">
+      <button type="button" id="sacudir">Sacudir</button>
+      <button type="button" id="soltar" aria-pressed="false">Soltar</button>
+      <button type="button" id="imagen"><span class="largo">Guardar </span>imagen</button>
+      <button type="button" id="video"><span class="largo">Grabar </span>video</button>
+      <button type="button" id="enlace"><span class="largo">Copiar </span>enlace</button>
+    </div>
+    <details class="creditos">
+      <summary>Créditos</summary>
+      <p>Mamut: <a href="https://3d.si.edu/">Smithsonian</a> (CC0). Astronauta: <a href="https://github.com/nasa/NASA-3D-Resources">NASA</a>. Gato, ballena, caballo y busto: <a href="https://polyhaven.com/models">Poly Haven</a> (CC0). La joven de la perla: Johannes Vermeer, dominio público. La idea de partida es <a href="https://uixmat.dev/">uixmat.dev</a>. <a href="https://github.com/kelvinhe04/cien-mil-bolitas">Código en GitHub</a>.</p>
+    </details>
+  </section>
+</main>
+
+<div id="soltar-aqui" hidden><p>Suelta aquí la foto o el modelo 3D</p></div>
+<p id="aviso" role="status" aria-live="polite"></p>
+<noscript><p class="sin">Esta página necesita JavaScript para mover las bolitas.</p></noscript>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

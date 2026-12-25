@@ -1,0 +1,7 @@
+node_modules
+/dist
+/modelos
+/pruebas
+*.log
+.DS_Store
+.claude
