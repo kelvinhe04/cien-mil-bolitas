@@ -1,24 +1,32 @@
 // El estudio: palabra, foto, dibujo u objeto, con sus colores, y lo que se puede hacer con el resultado.
 import * as THREE from 'three';
-import { type Forma, N, Puntos, compone, empaqueta, suelta } from './formas/base';
-import { deTexto } from './formas/mascara';
-import { EnVivo, type OpFoto, deImagen } from './formas/imagen';
-import { GALERIA, type Malla, deArchivo, deGaleria, riega } from './formas/modelo';
-import { type Escena, OJO, PECHO, PERLA, type Vista, compon, perla, visera } from './historia';
-import { PALETAS, type RGB, aHex, deHex, enRampa, luminancia, oscuro, tinte, tonosDe } from './color';
+import { type Forma, N, Puntos, empaqueta } from './formas/base';
+import { compone, suelta } from './formas/forma';
+import { EnVivo } from './formas/imagen';
+import { deFormula, deImagen, deTexto } from './formas/taller';
+import type { OpFoto } from './formas/tejido';
+import { type Malla, deArchivo, riega } from './formas/modelo';
+import { repinta, trae, viste } from './formas/figura';
+import { perla } from './formas/ejemplo';
+import { type Escena, type Vista, compon, esClaro } from './historia';
+import { CAPITULOS, type Capitulo, FIGURAS, type Fondo, NOCHE, figura } from './figuras';
+import { CREDITOS } from './creditos';
+import { el, enlace, licencia } from './pagina';
+import { PALETAS, aHex, deHex, enRampa, oscuro, tinte, tonosDe } from './color';
 import { type Guardado, type Trazo, aEnlace, fotoATexto, leeEnlace, textoAFoto, textoATrazo, trazoATexto } from './enlace';
-import { COLORES, pon as ponTuya, tuya } from './tuya';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 type Modo = Guardado['m'];
 type Imagen = CanvasImageSource & { width: number; height: number };
 
-const FONDOS = [
-  { id: 'tuya', nombre: 'Oscuro, del color de tu bolita' },
-  { id: 'color', nombre: 'El color de tu bolita' },
-  { id: 'noche', nombre: 'Azul noche' },
-  { id: 'negro', nombre: 'Negro' },
-  { id: 'papel', nombre: 'Claro' },
+const FONDOS: { id: string; nombre: string; c: Fondo }[] = [
+  { id: 'suyo', nombre: 'El de la figura', c: NOCHE },
+  { id: 'noche', nombre: 'Azul noche', c: NOCHE },
+  { id: 'agua', nombre: 'Agua', c: ['#0d5560', '#031a22'] },
+  { id: 'vino', nombre: 'Vino', c: ['#5a1226', '#1a040c'] },
+  { id: 'negro', nombre: 'Negro', c: ['#17171a', '#000000'] },
+  { id: 'cielo', nombre: 'Cielo', c: ['#c4e4fb', '#6fb0e4'] },
+  { id: 'papel', nombre: 'Claro', c: ['#f2f3f5', '#bcc3cf'] },
 ];
 const LAPICES = ['#f7f0e0', '#ff5d5d', '#ffc83d', '#35c9a5', '#5f8dff', '#c07bff', '#141a33'];
 const HOJA = { ancho: 1.3, alto: 0.95 }; // tamaño de la hoja de dibujo, en unidades locales
@@ -43,32 +51,34 @@ export class Estudio {
   activo = false;
   escena: Escena;
 
-  private modo: Modo = 'palabra';
+  private modo: Modo = 'objeto';
   private texto = 'hola';
-  private paleta = 'hueso';
-  private fondo = 'tuya';
-  private objeto = 'gato';
+  private paleta = 'foto'; // «foto»: los colores que trae la foto o la figura
+  private fondo = 'suyo'; // uno de FONDOS, o un color suelto
+  private objeto = 'dragon';
+  private grupo: Capitulo = 'leyendas';
   private propio: { nombre: string; malla: Malla } | null = null;
   private foto: Imagen | null = null;
   private prof: OpFoto['profundidad'] = null;
-  private esCuadro = false; // la foto de ejemplo: ahí tu bolita es la perla
   private trazos: Trazo[] = [];
   private lapiz = LAPICES[0];
   private vivo: { video: HTMLVideoElement; grid: EnVivo } | null = null;
-  private giro = { x: 0, y: 0, vx: 0, vy: 0, vuelta: 0, base: 0 };
+  private giro = { x: 0, y: 0, vx: 0, vy: 0, vuelta: 0, base: 0, alza: 0 };
+  private antes = { base: 0, alza: 0 };
   private reloj = 0;
   private f: Fuera;
   private turno = 0;
+  private puesto = 0; // el turno de lo que se ve
+  private encargo: Promise<void> | null = null;
   private z = { x: 0, y: 0, w: 10, h: 10 };
   private listo = false;
 
   constructor(f: Fuera) {
     this.f = f;
     this.escena = {
-      id: 'estudio', forma: null, fondo: ['#222', '#000'], turb: 1, flujo: [0, 0, 3],
-      crea: () => this.forma!,
+      id: 'estudio', forma: null, fondo: NOCHE, oscura: false, turb: 1, flujo: [0, 0, 3],
+      crea: async () => this.forma!,
       pon: (m, _v, _t, fo) => this.ponDe(m, fo),
-      tuya: (p, _v, t, m, s, fo) => this.sitioTuya(p, t, m, s, fo),
     };
     this.controles();
   }
@@ -101,24 +111,11 @@ export class Estudio {
     const f = this.forma!, s = this.cabe(f);
     return Math.min((10 * aspecto * 0.86) / (f.ancho * s), 8.4 / (f.alto * s));
   }
-  ponDe(m: THREE.Matrix4, f: Forma) {
-    const g = this.giro, plano = this.modo === 'dibujo';
-    const vaiven = plano ? 0 : this.modo === 'objeto' ? 0.55 : this.modo === 'foto' ? 0.26 : 0.12;
-    return compon(m, 0, 0, 0, plano ? 0 : g.x, plano ? 0 : g.base + g.y + g.vuelta + Math.sin(this.reloj * 0.45) * vaiven, 0, this.cabe(f));
-  }
-
-  private punta = new THREE.Vector3(9, 0, 0);
-  private reposo() {
-    const f = this.forma, s = f ? this.cabe(f) : 6;
-    this.punta.set(Math.min(this.z.w / 2 - 0.3, (HOJA.ancho * s) / 2 + 0.15), -(HOJA.alto * s) * 0.36, 0.6);
-  }
-  private sitioTuya(p: THREE.Vector3, t: number, m: THREE.Matrix4, s: number, f: Forma) {
-    if (f.ancla) { p.set(f.ancla.x, f.ancla.y, f.ancla.z).applyMatrix4(m); return f.ancla.r * s; }
-    if (this.modo === 'dibujo') { p.copy(this.punta); return this.dibujando ? this.grosor() * 0.62 : 0.17; }
-    // Si no tiene sitio propio, da vueltas alrededor.
-    const a = t * 0.55, R = Math.max(1.6, 0.56 * Math.min(f.ancho, 1) * s);
-    p.set(Math.cos(a) * R, Math.sin(a * 0.7) * 0.32 * f.alto * s, Math.sin(a) * R * 0.75 + 0.6);
-    return 0.15;
+  /** `previa`: la que se está yendo conserva su postura, para que no dé un tirón. */
+  ponDe(m: THREE.Matrix4, f: Forma, previa = false) {
+    const g = this.giro, plano = this.modo === 'dibujo', p = previa ? this.antes : g;
+    const vaiven = plano ? 0 : this.modo === 'objeto' ? 0.4 : this.modo === 'foto' ? 0.26 : 0.12;
+    return compon(m, 0, 0, 0, plano ? 0 : g.x + p.alza, plano ? 0 : p.base + g.y + g.vuelta + Math.sin(this.reloj * 0.45) * vaiven, 0, this.cabe(f));
   }
 
   avanza(dt: number, reloj: number) {
@@ -134,7 +131,7 @@ export class Estudio {
   }
 
   // ——— formas ———
-  private colores() { return tonosDe(this.paleta === 'foto' ? 'hueso' : this.paleta, tuya()); }
+  private colores() { return tonosDe(this.paleta === 'foto' ? 'hueso' : this.paleta); }
   private val(id: string) { return +$<HTMLInputElement>(id).value; }
   private opFoto(): OpFoto {
     const c = this.colores();
@@ -151,28 +148,40 @@ export class Estudio {
   }
 
   async rehace(golpe = false) {
-    const mio = ++this.turno, c = this.colores();
+    const mio = ++this.turno, modo = this.modo, objeto = this.objeto, cuesta = modo === 'palabra' || modo === 'foto';
+    // Al mover un control llegan muchos pedidos seguidos: se espera al que va en camino y se atiende el último.
+    if (cuesta && this.encargo) { await this.encargo; if (mio !== this.turno) return; }
+    const c = this.colores();
+    const pide = async (p: Promise<Forma>) => { this.encargo = p.then(() => {}, () => {}); try { return await p; } finally { this.encargo = null; } };
     this.escala = this.modo === 'foto' ? 1 : 0.5 + 1.5 * this.val('#tamano') ** 1.2 * 1.2;
     try {
       let f: Forma;
       if (this.modo === 'palabra') {
         const t = this.parte(this.texto.trim() || ' ');
-        f = deTexto(t, { tonos: c.tonos, mezcla: c.mezcla, hueco: t.search(/[oO0]/), limpio: true });
+        f = await pide(deTexto(t, { tonos: c.tonos, mezcla: c.mezcla, limpio: true }));
       } else if (this.modo === 'foto') {
         if (this.vivo) return;
-        if (!this.foto) { const p = await perla(); if (mio !== this.turno) return; this.foto = p.img; this.prof = p.profundidad; this.esCuadro = true; this.pintaFoto(); }
-        f = deImagen(this.foto, this.opFoto());
-        if (this.esCuadro) f.ancla = { x: PERLA[0], y: PERLA[1], z: (PERLA[2] * this.val('#relieve')) / 0.6, r: 0.0245 };
+        if (!this.foto) { const p = await perla(); if (mio !== this.turno) return; this.foto = p.img; this.prof = p.profundidad; this.pintaFoto(); }
+        f = await pide(deImagen(this.foto, this.opFoto()));
       } else if (this.modo === 'objeto') {
-        const m = this.propio && this.objeto === 'propio' ? this.propio.malla : await deGaleria(this.objeto);
-        if (mio !== this.turno) return;
-        const ancla = this.objeto === 'mamut' ? { x: OJO[0], y: OJO[1], z: OJO[2], r: 0.019 } : this.objeto === 'astronauta' ? { x: PECHO[0], y: PECHO[1], z: PECHO[2], r: 0.036 } : null;
-        f = riega(m, { tonos: this.paleta === 'foto' && m.conColor ? 'propios' : c.tonos, mezcla: c.mezcla, tam: 0.003, limpio: true, ancla, tipo: this.objeto === 'astronauta' ? 2 : 0, pinta: this.objeto === 'astronauta' && this.paleta === 'hueso' ? visera : undefined });
+        const propios = this.paleta === 'foto', q = figura(this.objeto);
+        if (this.objeto === 'propio' && this.propio) f = riega(this.propio.malla, { tonos: propios && this.propio.malla.conColor ? 'propios' : c.tonos, mezcla: c.mezcla, tam: 0.003, limpio: true });
+        else if (q?.hace) { f = await deFormula(q.hace); if (!propios) repinta(f, c.tonos, c.mezcla); }
+        else {
+          const cruda = await trae(this.objeto);
+          if (mio !== this.turno) return;
+          f = viste(cruda, { tonos: propios ? 'propios' : c.tonos, mezcla: c.mezcla, limpio: true });
+        }
       } else f = this.hoja();
-      this.giro.base = this.modo === 'objeto' ? GALERIA.find((o) => o.id === this.objeto)?.giro ?? -0.5 : 0;
+      if (mio < this.puesto || modo !== this.modo || (modo === 'objeto' && (mio !== this.turno || objeto !== this.objeto)) || (this.vivo && modo === 'foto')) { suelta(f); return; }
+      this.puesto = mio;
+      const q = this.modo === 'objeto' ? figura(this.objeto) : null;
+      this.antes = { base: this.giro.base, alza: this.giro.alza };
+      this.giro.base = q?.giro ?? (this.modo === 'objeto' ? 0.5 : 0);
+      this.giro.alza = q?.alza ?? 0;
       this.cambia(f, golpe);
-      if (this.modo === 'dibujo') { this.reposo(); this.trazos.forEach((t) => this.repinta(t)); }
-    } catch { this.f.aviso('No se pudo cargar. Revisa tu conexión y vuelve a intentarlo.'); }
+      if (this.modo === 'dibujo') this.trazos.forEach((t) => this.repinta(t));
+    } catch (e) { if (mio !== this.turno) return; console.warn(e); this.f.aviso('No se pudo cargar. Revisa tu conexión y vuelve a intentarlo.'); }
   }
 
   /** Reparte el texto en los renglones con los que sale más grande. */
@@ -274,7 +283,7 @@ export class Estudio {
         const e = Math.min(1, 1400 / Math.max(b.width, b.height)), c = document.createElement('canvas');
         c.width = Math.max(1, Math.round(b.width * e)); c.height = Math.max(1, Math.round(b.height * e));
         c.getContext('2d')!.drawImage(b, 0, 0, c.width, c.height);
-        this.foto = c; this.prof = null; this.esCuadro = false; this.paleta = 'foto';
+        this.foto = c; this.prof = null; this.paleta = 'foto';
         this.apagaCamara();
         this.pintaFoto();
         this.ponModo('foto');
@@ -334,7 +343,8 @@ export class Estudio {
     this.modo = m;
     if (m !== 'foto') this.apagaCamara();
     if ((m === 'palabra' || m === 'dibujo') && this.paleta === 'foto') this.paleta = 'hueso';
-    if (m === 'foto' && !this.foto) { this.paleta = 'foto'; $<HTMLInputElement>('#recorte').value = '0.27'; }
+    if (m === 'foto' && !this.foto) $<HTMLInputElement>('#recorte').value = '0.27';
+    if (hacer && (m === 'foto' || (m === 'objeto' && (this.objeto !== 'propio' || this.propio?.malla.conColor)))) this.paleta = 'foto';
     document.querySelectorAll<HTMLElement>('.modos [role=tab]').forEach((t) => {
       const si = t.dataset.modo === m;
       t.setAttribute('aria-selected', String(si));
@@ -342,7 +352,7 @@ export class Estudio {
       $(`#p-${t.dataset.modo}`).hidden = !si;
     });
     $('#estudio').dataset.modo = m;
-    this.giro = { x: 0, y: 0, vx: 0, vy: 0, vuelta: 0, base: this.giro.base };
+    this.giro = { x: 0, y: 0, vx: 0, vy: 0, vuelta: 0, base: this.giro.base, alza: this.giro.alza };
     this.suelta(false);
     this.marca();
     if (hacer) this.rehace();
@@ -355,43 +365,48 @@ export class Estudio {
   }
 
   private pintaGaleria() {
-    const l = [...GALERIA, ...(this.propio ? [{ id: 'propio', nombre: this.propio.nombre.replace(/\.\w+$/, '').slice(0, 22) }] : [])];
-    const caja = $('#galeria');
-    caja.replaceChildren(...l.map((o) => {
-      const b = document.createElement('label'), i = document.createElement('input');
-      i.type = 'radio'; i.name = 'objeto'; i.value = o.id; i.checked = o.id === this.objeto;
-      b.append(i, o.nombre);
+    $('#grupos').replaceChildren(...CAPITULOS.map((c) => {
+      const b = el('button', '', c.nombre);
+      b.type = 'button'; b.dataset.grupo = c.id;
+      b.setAttribute('aria-pressed', String(c.id === this.grupo));
       return b;
     }));
+    $('#galeria').replaceChildren(...FIGURAS.filter((o) => o.cap === this.grupo).map((o) => {
+      const b = el('label', 'miniatura'), i = el('input'), im = el('img');
+      i.type = 'radio'; i.name = 'objeto'; i.value = o.id; i.checked = o.id === this.objeto;
+      im.src = `${import.meta.env.BASE_URL}img/figuras/${o.id}.webp`; im.alt = o.nombre; im.width = im.height = 160; im.loading = 'lazy'; im.draggable = false;
+      b.title = o.nombre;
+      b.append(i, im);
+      return b;
+    }));
+    this.pintaFicha();
+  }
+  private pintaFicha() {
+    const q = figura(this.objeto), caja = $('#ficha');
+    if (this.objeto === 'propio' || !q) { caja.replaceChildren(el('strong', '', this.propio?.nombre.replace(/\.\w+$/, '').slice(0, 40) ?? 'Tu modelo')); return; }
+    const p = el('span');
+    q.creditos.forEach((k, i) => { const c = CREDITOS[k]; p.append(i ? '. ' : k === 'relieve' ? 'Relieve: ' : 'Modelo de ', enlace(c.autor, c.url), ', ', licencia(c)); });
+    caja.replaceChildren(el('strong', '', q.nombre + (q.de ? `, ${q.de}` : '')), ...(q.creditos.length ? [p] : []));
   }
 
   private marca() {
-    const t = tuya();
     const op = (id: string, nombre: string, fondo: string, grupo: string, puesta: boolean) => `<label class="muestra" title="${nombre}" style="--m:${fondo}"><input type="radio" name="${grupo}" value="${id}"${puesta ? ' checked' : ''}><span class="solo-lector">${nombre}</span></label>`;
-    const conFoto = this.modo === 'foto' || (this.modo === 'objeto' && this.objeto === 'propio' && !!this.propio?.malla.conColor);
+    const conSuyos = this.modo === 'foto' || (this.modo === 'objeto' && (this.objeto !== 'propio' || !!this.propio?.malla.conColor)), otro = this.fondo.startsWith('#') ? this.fondo : '';
     const foco = document.activeElement as HTMLInputElement | null, tenia = foco?.name === 'paleta' || foco?.name === 'fondo' ? [foco.name, foco.value] : null;
-    $('#paletas').innerHTML = (conFoto ? op('foto', this.modo === 'foto' ? 'Los colores de la foto' : 'Los colores del modelo', 'conic-gradient(#e4574d,#f0b84a,#5fb87a,#4a88d8,#a765c9,#e4574d)', 'paleta', this.paleta === 'foto') : '')
-      + PALETAS.map((p) => { const c = tonosDe(p.id, t).tonos.map(aHex); return op(p.id, p.nombre, p.mezcla ? `conic-gradient(${c.map((x, i) => `${x} ${(i / c.length) * 100}% ${((i + 1) / c.length) * 100}%`).join(',')})` : `linear-gradient(135deg,${c.slice().reverse().join(',')})`, 'paleta', p.id === this.paleta); }).join('');
-    $('#fondos').innerHTML = FONDOS.map((f) => op(f.id, f.nombre, this.fondoDe(f.id)[0], 'fondo', f.id === this.fondo)).join('');
-    if (tenia) document.querySelector<HTMLInputElement>(`input[name=${tenia[0]}][value=${tenia[1]}]`)?.focus();
-    const [a, b] = this.fondoDe(this.fondo);
-    this.escena.fondo = [a, b];
-    this.escena.oscura = luminancia(deHex(a)) > 0.3;
-    document.documentElement.style.setProperty('--panel', aHex(this.escena.oscura ? [255, 255, 255] : deHex(b)));
+    $('#paletas').innerHTML = (conSuyos ? op('foto', this.modo === 'foto' ? 'Los colores de la foto' : 'Sus colores', 'conic-gradient(#e4574d,#f0b84a,#5fb87a,#4a88d8,#a765c9,#e4574d)', 'paleta', this.paleta === 'foto') : '')
+      + PALETAS.map((p) => { const c = p.tonos; return op(p.id, p.nombre, p.mezcla ? `conic-gradient(${c.map((x, i) => `${x} ${(i / c.length) * 100}% ${((i + 1) / c.length) * 100}%`).join(',')})` : `linear-gradient(135deg,${c.slice().reverse().join(',')})`, 'paleta', p.id === this.paleta); }).join('');
+    const propia = this.modo === 'objeto' && !!figura(this.objeto);
+    $('#fondos').innerHTML = FONDOS.filter((f) => f.id !== 'suyo' || propia).map((f) => op(f.id, f.nombre, this.fondoDe(f.id)[0], 'fondo', f.id === this.fondo || (f.id === 'noche' && this.fondo === 'suyo' && !propia))).join('')
+      + `<label class="muestra otra${otro ? ' puesta' : ''}" title="Otro color"${otro ? ` style="--m:${otro}"` : ''}><input type="color" value="${otro || '#1c2c78'}"><span class="solo-lector">Otro color</span></label>`;
+    if (tenia) document.querySelector<HTMLInputElement>(`input[name=${tenia[0]}][value="${tenia[1]}"]`)?.focus();
+    this.escena.fondo = this.fondoDe(this.fondo);
+    this.escena.oscura = esClaro(this.escena.fondo);
+    document.documentElement.style.setProperty('--panel', this.escena.oscura ? '#ffffff' : this.escena.fondo[1]);
   }
-  private fondoDe(id: string): [string, string] {
-    const t = tuya(), h = (c: RGB) => aHex(c);
-    if (id === 'color') return [t, h(tinte(t, 0.5, 0.2))];
-    if (id === 'noche') return ['#1c2c78', '#090f33'];
-    if (id === 'negro') return ['#17171a', '#000000'];
-    if (id === 'papel') return ['#f2f3f5', '#bcc3cf'];
-    return [h(oscuro(t, 0.35, 0.13)), h(oscuro(t, 0.12, 0.06))];
-  }
-
-  cambiaTuya(_hex: string) {
-    if (!this.listo) return;
-    this.marca();
-    if (this.paleta === 'tuya') this.rehace();
+  private fondoDe(id: string): Fondo {
+    if (id.startsWith('#')) return [id, aHex(esClaro([id, id]) ? tinte(id, 0.7, 0.16) : oscuro(id, 0.13, 0.06))];
+    if (id === 'suyo' && this.modo === 'objeto') return figura(this.objeto)?.fondo ?? NOCHE;
+    return FONDOS.find((f) => f.id === id)?.c ?? NOCHE;
   }
 
   activa(si: boolean) {
@@ -415,7 +430,6 @@ export class Estudio {
     });
     $('#palabra').addEventListener('input', () => {
       this.texto = $<HTMLTextAreaElement>('#palabra').value;
-      $('#nota-o').textContent = /[oO0]/.test(this.texto) ? 'La primera «o» es tu bolita.' : 'Sin ninguna «o», tu bolita da vueltas alrededor.';
       luego(() => this.rehace(), 260);
     });
     $('#foto').addEventListener('change', (e) => { const i = e.target as HTMLInputElement; if (i.files?.[0]) this.recibe(i.files[0]); i.value = ''; });
@@ -424,11 +438,28 @@ export class Estudio {
     $('#volumen').addEventListener('click', () => this.volumen());
     for (const id of ['#relieve', '#recorte']) $(id).addEventListener('input', () => luego(() => this.rehace(true), 30));
     $('#tamano').addEventListener('input', () => luego(() => (this.modo === 'foto' ? this.rehace() : (this.escala = 0.5 + 1.5 * this.val('#tamano') ** 1.2 * 1.2)), this.modo === 'foto' ? 160 : 0));
-    $('#galeria').addEventListener('change', (e) => { this.objeto = (e.target as HTMLInputElement).value; if (this.objeto !== 'propio' && this.paleta === 'foto') this.paleta = 'hueso'; this.giro.y = this.giro.vy = 0; this.marca(); this.rehace(); });
+    $('#grupos').addEventListener('click', (e) => {
+      const g = (e.target as HTMLElement).dataset.grupo as Capitulo | undefined;
+      if (!g || g === this.grupo) return;
+      this.grupo = g;
+      this.pintaGaleria();
+      $(`#grupos [data-grupo=${g}]`).focus();
+    });
+    $('#galeria').addEventListener('change', (e) => {
+      this.objeto = (e.target as HTMLInputElement).value;
+      this.giro.y = this.giro.vy = 0;
+      this.pintaFicha(); this.marca(); this.rehace();
+    });
     $('#paletas').addEventListener('change', (e) => { this.paleta = (e.target as HTMLInputElement).value; this.marca(); if (!this.vivo) this.rehace(); });
-    $('#fondos').addEventListener('change', (e) => {
-      this.fondo = (e.target as HTMLInputElement).value;
-      this.marca();
+    $('#fondos').addEventListener('input', (e) => {
+      const i = e.target as HTMLInputElement;
+      this.fondo = i.value;
+      if (i.type === 'color') { // sin rehacer las muestras: cerraría el selector
+        i.parentElement!.classList.add('puesta'); i.parentElement!.style.setProperty('--m', i.value);
+        document.querySelectorAll<HTMLInputElement>('input[name=fondo]').forEach((x) => { x.checked = false; });
+        this.escena.fondo = this.fondoDe(this.fondo); this.escena.oscura = esClaro(this.escena.fondo);
+        document.documentElement.style.setProperty('--panel', this.escena.oscura ? '#ffffff' : this.escena.fondo[1]);
+      } else this.marca();
       // Hueso sobre claro, o tinta sobre oscuro, no se ven: se cambian solas.
       const era = this.paleta;
       if (this.escena.oscura && era === 'hueso') this.paleta = 'tinta';
@@ -450,11 +481,9 @@ export class Estudio {
 
   private arrastres() {
     const s = $('#estudio');
-    const dentro = (e: Event) => this.activo && !(e.target as HTMLElement).closest('.panel, .acciones, .creditos, header, a, button');
-    const plano = new THREE.Vector3();
+    const dentro = (e: Event) => this.activo && !(e.target as HTMLElement).closest('.panel, .acciones, dialog, header, a, button');
     const enHoja = (e: PointerEvent): [number, number] => {
       const u = 10 / this.f.vista.h, x = (e.clientX - this.f.vista.w / 2) * u - this.z.x, y = -((e.clientY - this.f.vista.h / 2) * u - this.z.y), k = this.cabe(this.forma!);
-      plano.set(x, y, 0.12);
       return [x / k / HOJA.ancho + 0.5, 0.5 - y / k / HOJA.alto];
     };
     let trazo: Trazo | null = null, px = 0, py = 0, pt = 0;
@@ -464,7 +493,6 @@ export class Estudio {
       if (this.modo === 'dibujo') {
         const [x, y] = enHoja(e);
         this.dibujando = true;
-        this.punta.copy(plano);
         trazo = { c: this.lapiz, g: this.grosor() / this.cabe(this.forma!), p: [x, y] };
         this.trazos.push(trazo);
         this.gastadas.push(this.usadas);
@@ -480,7 +508,6 @@ export class Estudio {
           this.tramo(x0, y0, x1, y1, trazo.g, trazo.c);
           trazo.p.push(x, y);
         }
-        this.punta.copy(plano);
       } else if (this.girando) {
         const dx = (e.clientX - px) * 0.0075, dy = (e.clientY - py) * 0.005, dt = Math.max(8, e.timeStamp - pt) / 1000;
         this.giro.y += dx; this.giro.x += dy;
@@ -488,7 +515,7 @@ export class Estudio {
         px = e.clientX; py = e.clientY; pt = e.timeStamp;
       }
     });
-    const fin = () => { if (trazo) this.reposo(); trazo = null; this.dibujando = false; this.girando = false; };
+    const fin = () => { trazo = null; this.dibujando = false; this.girando = false; };
     s.addEventListener('pointerup', fin);
     s.addEventListener('pointercancel', fin);
 
@@ -570,7 +597,7 @@ export class Estudio {
   }
 
   private async enlace() {
-    const g: Guardado = { m: this.modo, c: tuya(), b: this.paleta, f: this.fondo, s: this.val('#tamano') };
+    const g: Guardado = { m: this.modo, b: this.paleta, f: this.fondo, s: this.val('#tamano') };
     if (this.modo === 'palabra') g.t = this.texto;
     if (this.modo === 'objeto') {
       if (this.objeto === 'propio') return this.f.aviso('Un modelo subido no cabe en un enlace. Guarda una imagen o un video.');
@@ -599,13 +626,16 @@ export class Estudio {
     const g = leeEnlace();
     if (!g) return false;
     try {
-      if (/^#[0-9a-f]{6}$/.test(g.c)) ponTuya(g.c, 'inicio');
       this.modo = g.m;
       if (PALETAS.some((p) => p.id === g.b) || g.b === 'foto') this.paleta = g.b;
-      if (FONDOS.some((f) => f.id === g.f)) this.fondo = g.f;
+      const color = /^#[0-9a-f]{6}$/, viejo = color.test(g.c ?? '') ? g.c! : '';
+      if (FONDOS.some((f) => f.id === g.f) || color.test(g.f)) this.fondo = g.f;
+      else if (viejo && g.f === 'color') this.fondo = viejo; // enlaces de la primera versión
+      else if (viejo) this.fondo = aHex(oscuro(viejo, 0.35, 0.13));
       if (Number.isFinite(g.s)) $<HTMLInputElement>('#tamano').value = String(g.s);
       if (g.t) { this.texto = String(g.t).slice(0, 60); $<HTMLTextAreaElement>('#palabra').value = this.texto; }
-      if (g.o && GALERIA.some((o) => o.id === g.o)) { this.objeto = g.o; this.pintaGaleria(); }
+      const o = figura(g.o === 'ballena' ? 'ballenaazul' : String(g.o));
+      if (o) { this.objeto = o.id; this.grupo = o.cap; this.pintaGaleria(); }
       if (Number.isFinite(g.r)) $<HTMLInputElement>('#relieve').value = String(g.r);
       if (g.d) this.trazos = g.d.slice(0, 400).map(textoATrazo).filter((t) => /^#[0-9a-f]{6}$/.test(t.c) && t.g > 0 && t.g < 0.3);
       if (g.i) { this.foto = await textoAFoto(g.i); this.pintaFoto(); }
@@ -619,7 +649,7 @@ export class Estudio {
     const m = this.modo;
     this.ponModo(m, false);
     await this.rehace();
+    if (!this.forma) throw new Error('estudio');
     this.listo = true;
   }
 }
-export { COLORES };

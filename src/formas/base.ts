@@ -1,25 +1,34 @@
 // Una «forma» dice a cada una de las cien mil bolitas dónde ponerse y de qué color.
-import * as THREE from 'three';
+import type { DataTexture } from 'three';
 import type { RGB } from '../color';
 
 export const COLS = 400;
 export const FILAS = 250;
 export const N = COLS * FILAS; // 100 000
 
-export const QUIETA = 0, MAR = 1, LATIDO = 2, GALAXIA = 3;
+/** Cómo se mueve una forma una vez armada. De CAMINO en adelante el sitio sale de una fórmula en la GPU. */
+export const QUIETA = 0, MAR = 1, GALAXIA = 3, HUESOS = 4, CAMINO = 5, ANILLO = 6, ESFERA = 7, NUDO = 8;
 
 export interface Forma {
   pos: Float32Array; // xyz + normal empaquetada (0: bolita suelta en el aire)
   col: Uint8Array; // rgb + tamaño (128 = normal)
-  tp: THREE.DataTexture;
-  tc: THREE.DataTexture;
+  tp: DataTexture;
+  tc: DataTexture;
   tam: number; // radio de la bolita, en unidades del mundo
   tipo: number;
   luz: number; // cuánto modela la luz el volumen de la forma, 0..1
   ancho: number;
   alto: number;
-  /** Sitio de tu bolita dentro de la forma. */
-  ancla: { x: number; y: number; z: number; r: number } | null;
+  /** HUESOS: qué huesos lleva cada bolita y dónde están en cada cuadro. CAMINO: el recorrido. */
+  mueve: { por: DataTexture | null; datos: DataTexture; cuadros: number; dura: number } | null;
+}
+
+/** Una forma ya calculada, todavía sin texturas: así puede llegar desde el otro hilo. */
+export interface Piezas {
+  pos: Float32Array<ArrayBuffer>;
+  col: Uint8Array<ArrayBuffer>;
+  tam: number; tipo?: number; luz?: number; ancho?: number; alto?: number;
+  via?: Float32Array<ArrayBuffer>; // CAMINO: el recorrido, punto por punto
 }
 
 export class Puntos {
@@ -42,6 +51,12 @@ export class Puntos {
     this.c[i * 4] = r; this.c[i * 4 + 1] = g; this.c[i * 4 + 2] = b;
     this.c[i * 4 + 3] = Math.min(255, Math.max(1, tam * 128));
   }
+}
+
+/** Sitio para una bolita suelta: casi todas detrás, unas pocas delante, para dar fondo. */
+export function alAire(): [number, number, number] {
+  const z = Math.random() < 0.93 ? -2.5 - 15 * Math.random() : 1.5 + 6 * Math.random(), a = 1 - z / 15.86;
+  return [(Math.random() * 2 - 1) * 11 * a, (Math.random() * 2 - 1) * 5.4 * a, z];
 }
 
 /** Normal en 20 bits (octaedro). Siempre da 1 o más: el 0 queda para las bolitas sueltas. */
@@ -102,13 +117,15 @@ function desempaqueta(w: number): [number, number, number] {
   return [x / s, y / s, z / s];
 }
 
-interface Opciones {
+export interface Opciones {
   tam: number;
   tipo?: number;
   luz?: number;
   ancho?: number;
   alto?: number;
-  ancla?: Forma['ancla'];
+  via?: Piezas['via'];
+  /** Tres números por bolita que se guardan en lugar de su sitio (formas que calcula la GPU). */
+  param?: Float32Array;
   aire?: RGB[]; // colores de las que sobran y se quedan flotando
   limpio?: boolean; // ninguna flotando: las que sobran se esconden dentro
 }
@@ -119,23 +136,22 @@ interface Opciones {
  * la bolita número i está en un sitio parecido en todas y al cambiar viajan como una tela
  * en vez de cruzarse al azar.
  */
-export function compone(pt: Puntos, o: Opciones): Forma {
+export function arma(pt: Puntos, o: Opciones): Piezas {
   const aire = o.aire ?? [[244, 238, 223]];
   const m = pt.n;
   const orden = new Float64Array(N);
   const P = new Float32Array(N * 3), W = new Float32Array(N), C = new Uint8Array(N * 4);
   P.set(pt.p.subarray(0, m * 3)); W.set(pt.w.subarray(0, m)); C.set(pt.c.subarray(0, m * 4));
   for (let i = m; i < N; i++) {
-    if (o.limpio && m) {
+    if (o.limpio && m && !o.param) {
       const j = (Math.random() * m) | 0;
       P[i * 3] = P[j * 3]; P[i * 3 + 1] = P[j * 3 + 1]; P[i * 3 + 2] = P[j * 3 + 2]; W[i] = W[j];
       for (let k = 0; k < 3; k++) C[i * 4 + k] = C[j * 4 + k];
       C[i * 4 + 3] = 40;
       continue;
     }
-    // Casi todas detrás; unas pocas delante, para dar fondo.
-    const z = Math.random() < 0.93 ? -2.5 - 15 * Math.random() : 1.5 + 6 * Math.random(), a = 1 - z / 15.86;
-    P[i * 3] = (Math.random() * 2 - 1) * 11 * a; P[i * 3 + 1] = (Math.random() * 2 - 1) * 5.4 * a; P[i * 3 + 2] = z;
+    const [x, y, z] = alAire();
+    P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
     const c = aire[(Math.random() * aire.length) | 0];
     C[i * 4] = c[0]; C[i * 4 + 1] = c[1]; C[i * 4 + 2] = c[2]; C[i * 4 + 3] = 60 + 130 * Math.random() ** 2;
   }
@@ -151,25 +167,13 @@ export function compone(pt: Puntos, o: Opciones): Forma {
     ordena(trozo, FILAS, (f) => llave(col[f], 1));
     for (let f = 0; f < FILAS; f++) {
       const i = col[trozo[f] % 131072], j = f * COLS + c;
-      pos[j * 4] = P[i * 3]; pos[j * 4 + 1] = P[i * 3 + 1]; pos[j * 4 + 2] = P[i * 3 + 2]; pos[j * 4 + 3] = W[i];
+      const Q = o.param && i < m ? o.param : P;
+      pos[j * 4] = Q[i * 3]; pos[j * 4 + 1] = Q[i * 3 + 1]; pos[j * 4 + 2] = Q[i * 3 + 2]; pos[j * 4 + 3] = W[i];
       cc[j * 4] = C[i * 4]; cc[j * 4 + 1] = C[i * 4 + 1]; cc[j * 4 + 2] = C[i * 4 + 2]; cc[j * 4 + 3] = C[i * 4 + 3];
     }
   }
-  return deArreglos(pos, cc, o);
+  return { pos, col: cc, tam: o.tam, tipo: o.tipo, luz: o.luz, ancho: o.ancho, alto: o.alto, via: o.via };
 }
-
-export function deArreglos(pos: Float32Array, col: Uint8Array, o: Opciones): Forma {
-  const tp = new THREE.DataTexture(pos, COLS, FILAS, THREE.RGBAFormat, THREE.FloatType);
-  const tc = new THREE.DataTexture(col, COLS, FILAS, THREE.RGBAFormat, THREE.UnsignedByteType);
-  for (const t of [tp, tc]) {
-    t.minFilter = t.magFilter = THREE.NearestFilter;
-    t.generateMipmaps = false;
-    t.needsUpdate = true;
-  }
-  return { pos, col, tp, tc, tam: o.tam, tipo: o.tipo ?? QUIETA, luz: o.luz ?? 1, ancho: o.ancho ?? 1, alto: o.alto ?? 1, ancla: o.ancla ?? null };
-}
-
-export function suelta(f: Forma | null | undefined) { f?.tp.dispose(); f?.tc.dispose(); }
 
 /** Deja en `sale` los índices ordenados por `llave`, empaquetados como llave·2¹⁷ + índice. */
 function ordena(sale: Float64Array, n: number, llave: (i: number) => number) {

@@ -1,8 +1,9 @@
 // Una creación cabe entera en un enlace: no hay servidor que la guarde.
 export interface Trazo { c: string; g: number; p: number[] } // color, grosor, x y x y… (0..1)
 export interface Guardado {
+  // `c` solo viene en los enlaces de la primera versión.
   m: 'palabra' | 'foto' | 'dibujo' | 'objeto';
-  t?: string; o?: string; c: string; b: string; f: string; s: number; r?: number;
+  t?: string; o?: string; c?: string; b: string; f: string; s: number; r?: number;
   d?: { c: string; g: number; p: string }[];
   i?: string;
 }

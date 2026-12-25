@@ -1,14 +1,11 @@
-// Palabras: se dibujan en un lienzo y se inflan como globos.
-import { type Forma, Puntos, N, compone, empaqueta, reparte, separa } from './base';
+// Palabras: letras.ts las dibuja en un lienzo y aquí se inflan como globos.
+import { type Piezas, Puntos, N, arma, empaqueta, reparte, separa } from './base';
 import { type RGB, enRampa } from '../color';
 
-export const FUENTE = '"Unbounded Variable"';
-
-interface OpPalabra {
+export interface Dibujo { px: Uint8ClampedArray; W: number; H: number; T: number; alta: number } // alta: lo que mide la «o»
+export interface OpPalabra {
   tonos: RGB[];
   mezcla?: boolean;
-  /** Qué letra cede su sitio a tu bolita. -1: ninguna. */
-  hueco?: number;
   usadas?: number;
   tam?: number;
   volumen?: number;
@@ -40,40 +37,7 @@ export function distancias(dentro: Uint8Array, w: number, h: number) {
   return r;
 }
 
-const lienzo = document.createElement('canvas');
-const ctx = lienzo.getContext('2d', { willReadFrequently: true })!;
-
-export function deTexto(texto: string, o: OpPalabra): Forma {
-  const lineas = texto.split('\n');
-  const T = Math.min(260, 1500 / Math.max(3, ...lineas.map((l) => l.length)) * 1.35, 760 / lineas.length);
-  const letra = `800 ${T}px ${FUENTE}`;
-  ctx.font = letra;
-  const alto = T * 1.12, margen = Math.ceil(T * 0.25);
-  const anchos = lineas.map((l) => ctx.measureText(l).width);
-  const W = Math.ceil(Math.max(...anchos) + margen * 2), H = Math.ceil(alto * (lineas.length - 1) + T * 1.2 + margen * 2);
-  lienzo.width = W; lienzo.height = H;
-  ctx.font = letra;
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = '#fff';
-  const ox = ctx.measureText('o');
-
-  let ancla: Forma['ancla'] = null, visto = 0;
-  lineas.forEach((l, i) => {
-    const x0 = (W - anchos[i]) / 2, y = margen + T * 0.92 + i * alto;
-    const k = (o.hueco ?? -1) - visto;
-    if (k >= 0 && k < l.length) {
-      const a = ctx.measureText(l.slice(0, k)).width, b = ctx.measureText(l.slice(0, k + 1)).width;
-      ctx.fillText(l.slice(0, k), x0, y);
-      ctx.fillText(l.slice(k + 1), x0 + b, y);
-      const m = ctx.measureText(l[k]);
-      const altura = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
-      const r = Math.min(altura, b - a) / 2;
-      ancla = { x: x0 + (a + b) / 2, y: y - m.actualBoundingBoxAscent + altura / 2, z: 0, r };
-    } else ctx.fillText(l, x0, y);
-    visto += l.length + 1;
-  });
-
-  const px = ctx.getImageData(0, 0, W, H).data;
+export function infla({ px, W, H, T, alta }: Dibujo, o: OpPalabra): Piezas {
   const dentro = new Uint8Array(W * H);
   let x0 = W, x1 = 0, y0 = H, y1 = 0, area = 0;
   for (let i = 0; i < dentro.length; i++) if (px[i * 4 + 3] > 127) {
@@ -81,8 +45,6 @@ export function deTexto(texto: string, o: OpPalabra): Forma {
     const x = i % W, y = (i / W) | 0;
     if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
   }
-  const a = ancla as Forma['ancla'];
-  if (a) { x0 = Math.min(x0, a.x - a.r); x1 = Math.max(x1, a.x + a.r); y0 = Math.min(y0, a.y - a.r); y1 = Math.max(y1, a.y + a.r); }
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, e = 1 / T;
 
   const pt = new Puntos();
@@ -91,7 +53,7 @@ export function deTexto(texto: string, o: OpPalabra): Forma {
     // El radio del «globo» es el medio grosor del trazo.
     let R = 0;
     for (let i = 0; i < D.length; i++) if (D[i] > R) R = D[i];
-    R = Math.min(R, (ox.actualBoundingBoxAscent || T) * 0.22);
+    R = Math.min(R, alta * 0.22);
     const vol = (o.volumen ?? 1) * R * 1.35;
     const altura = (i: number) => { const k = 1 - Math.min(1, D[i] / R); return Math.sqrt(1 - k * k) * vol; };
     const G = 2, pesos = new Float32Array(W * H), NX = new Float32Array(W * H), NY = new Float32Array(W * H);
@@ -114,12 +76,11 @@ export function deTexto(texto: string, o: OpPalabra): Forma {
   }
   const tam = o.tam ?? 0.0165;
   separa(pt, tam, 0.07);
-  return compone(pt, {
+  return arma(pt, {
     tam,
     luz: 1,
     ancho: Math.max(1, x1 - x0) * e,
     alto: Math.max(1, y1 - y0) * e,
-    ancla: a && { x: (a.x - cx) * e, y: (cy - a.y) * e, z: 0, r: a.r * e },
     aire: o.aire ?? o.tonos.slice(-2),
     limpio: o.limpio,
   });

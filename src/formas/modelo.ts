@@ -1,19 +1,10 @@
-// Modelos 3D: se riega la superficie con bolitas.
+// Los modelos 3D que sube la gente: se riega la superficie con bolitas. (Los de la página vienen ya regados: figura.ts.)
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
-import { type Forma, Puntos, N, compone, empaqueta, reparte, separa } from './base';
+import { type Forma, Puntos, N, empaqueta, reparte, separa } from './base';
+import { compone } from './forma';
 import { type RGB, enRampa } from '../color';
-
-/** `giro`: desde dónde se ve mejor al llegar. */
-export const GALERIA = [
-  { id: 'mamut', nombre: 'Mamut', giro: -1.0 },
-  { id: 'astronauta', nombre: 'Astronauta', giro: -0.3 },
-  { id: 'gato', nombre: 'Gato', giro: -0.4 },
-  { id: 'ballena', nombre: 'Ballena', giro: -1.1 },
-  { id: 'caballo', nombre: 'Caballo', giro: -0.9 },
-  { id: 'busto', nombre: 'Busto', giro: -0.35 },
-];
 
 /** Triángulos listos para regar: centrados y con el lado mayor de tamaño 1. */
 export interface Malla {
@@ -25,15 +16,6 @@ export interface Malla {
 }
 
 const cargador = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
-const guardadas = new Map<string, Promise<Malla>>();
-
-export function deGaleria(id: string) {
-  if (!guardadas.has(id)) {
-    guardadas.set(id, cargador.loadAsync(`${import.meta.env.BASE_URL}modelos/${id}.glb`).then((g) => prepara(g.scene, true)));
-    guardadas.get(id)!.catch(() => guardadas.delete(id));
-  }
-  return guardadas.get(id)!;
-}
 
 export async function deArchivo(archivo: File): Promise<Malla> {
   const ext = archivo.name.split('.').pop()!.toLowerCase();
@@ -45,21 +27,21 @@ export async function deArchivo(archivo: File): Promise<Malla> {
       cargador.setDRACOLoader(draco);
       const g = await cargador.loadAsync(url);
       draco.dispose();
-      return prepara(g.scene, false);
+      return prepara(g.scene);
     }
     if (ext === 'obj') {
       const { OBJLoader } = await import('three/examples/jsm/loaders/OBJLoader.js');
-      return prepara(new OBJLoader().parse(await archivo.text()), false);
+      return prepara(new OBJLoader().parse(await archivo.text()));
     }
     if (ext === 'stl') {
       const { STLLoader } = await import('three/examples/jsm/loaders/STLLoader.js');
       const m = new THREE.Mesh(new STLLoader().parse(await archivo.arrayBuffer()));
       m.rotation.x = -Math.PI / 2; // en impresión 3D, arriba es Z
-      return prepara(m, false);
+      return prepara(m);
     }
     if (ext === 'ply') {
       const { PLYLoader } = await import('three/examples/jsm/loaders/PLYLoader.js');
-      return prepara(new THREE.Mesh(new PLYLoader().parse(await archivo.arrayBuffer())), false);
+      return prepara(new THREE.Mesh(new PLYLoader().parse(await archivo.arrayBuffer())));
     }
   } finally { URL.revokeObjectURL(url); }
   throw new Error('formato');
@@ -75,7 +57,7 @@ function pixeles(t: THREE.Texture | null | undefined) {
   return { d: g.getImageData(0, 0, c.width, c.height).data, w: c.width, h: c.height, volteada: t!.flipY };
 }
 
-function prepara(raiz: THREE.Object3D, conSombra: boolean): Malla {
+function prepara(raiz: THREE.Object3D): Malla {
   raiz.updateMatrixWorld(true);
   const pos: number[] = [], nor: number[] = [], col: number[] = [];
   let conColor = false;
@@ -100,16 +82,14 @@ function prepara(raiz: THREE.Object3D, conSombra: boolean): Malla {
         n.fromBufferAttribute(Q, k).applyMatrix3(nm).normalize();
         pos.push(v.x, v.y, v.z); nor.push(n.x, n.y, n.z);
         c.copy(base);
-        let sombra = 1;
-        if (K && !conSombra) c.multiply(new THREE.Color(K.getX(k), K.getY(k), K.getZ(k)));
+        if (K) c.multiply(new THREE.Color(K.getX(k), K.getY(k), K.getZ(k)));
         c.convertLinearToSRGB();
-        if (K && conSombra) { c.setRGB(K.getX(k), K.getY(k), K.getZ(k)); sombra = K.getW(k); }
         if (tex) {
           const uu = UV.getX(k), vv = tex.volteada ? 1 - UV.getY(k) : UV.getY(k);
           const j = (Math.floor((vv - Math.floor(vv)) * (tex.h - 1)) * tex.w + Math.floor((uu - Math.floor(uu)) * (tex.w - 1))) * 4;
           c.r *= tex.d[j] / 255; c.g *= tex.d[j + 1] / 255; c.b *= tex.d[j + 2] / 255;
         }
-        col.push(c.r, c.g, c.b, sombra);
+        col.push(c.r, c.g, c.b, 1);
       }
     }
   });
@@ -119,7 +99,7 @@ function prepara(raiz: THREE.Object3D, conSombra: boolean): Malla {
   const P = new Float32Array(pos.length);
   for (let i = 0; i < pos.length; i += 3) { P[i] = (pos[i] - centro.x) * e; P[i + 1] = (pos[i + 1] - centro.y) * e; P[i + 2] = (pos[i + 2] - centro.z) * e; }
   const malla: Malla = { pos: P, nor: new Float32Array(nor), col: new Float32Array(col), conColor, tam: tam.multiplyScalar(e) };
-  if (!conSombra) sombrea(malla);
+  sombrea(malla);
   return malla;
 }
 
@@ -160,24 +140,16 @@ interface OpModelo {
   tonos: RGB[] | 'propios';
   mezcla?: boolean;
   tam: number;
-  usadas?: number;
-  tipo?: number;
-  ancla?: Forma['ancla'];
-  aire?: RGB[];
   limpio?: boolean;
-  /** Punto que late (tipo LATIDO) y cualquier retoque de color por sitio. */
-  pinta?: (x: number, y: number, z: number, propio: RGB, k: number) => RGB | null;
-  corta?: (x: number, y: number, z: number) => boolean;
 }
 
 export function riega(m: Malla, o: OpModelo): Forma {
   const T = m.pos.length / 9, areas = new Float32Array(T), pt = new Puntos();
   for (let t = 0; t < T; t++) areas[t] = area(m.pos, t * 9);
   const { pos: P, nor: Q, col: K } = m;
-  reparte(areas, Math.round(N * (o.usadas ?? 0.9935)), (t) => {
+  reparte(areas, Math.round(N * 0.9935), (t) => {
     const [a, b, c] = bari(), q = t * 9, k = t * 12;
     const x = a * P[q] + b * P[q + 3] + c * P[q + 6], y = a * P[q + 1] + b * P[q + 4] + c * P[q + 7], z = a * P[q + 2] + b * P[q + 5] + c * P[q + 8];
-    if (o.corta?.(x, y, z)) return;
     let nx = a * Q[q] + b * Q[q + 3] + c * Q[q + 6], ny = a * Q[q + 1] + b * Q[q + 4] + c * Q[q + 7], nz = a * Q[q + 2] + b * Q[q + 5] + c * Q[q + 8];
     const s = Math.hypot(nx, ny, nz) || 1;
     nx /= s; ny /= s; nz /= s;
@@ -188,10 +160,9 @@ export function riega(m: Malla, o: OpModelo): Forma {
     if (o.tonos === 'propios') rgb = propio.map((v) => v * (0.92 + 0.16 * az)) as RGB;
     else if (o.mezcla) rgb = o.tonos[(az * o.tonos.length) | 0];
     else rgb = enRampa(o.tonos, luz * (0.8 + 0.25 * az));
-    rgb = o.pinta?.(x, y, z, propio, luz) ?? rgb;
-    const f = 0.35 + 0.65 * luz, e = 0;
-    pt.pon(x + nx * e, y + ny * e, z + nz * e, empaqueta(nx, ny, nz), rgb[0] * f, rgb[1] * f, rgb[2] * f, 0.86 + Math.random() * 0.28);
+    const f = 0.35 + 0.65 * luz;
+    pt.pon(x, y, z, empaqueta(nx, ny, nz), rgb[0] * f, rgb[1] * f, rgb[2] * f, 0.86 + Math.random() * 0.28);
   });
   separa(pt, o.tam, o.tam * 1.6);
-  return compone(pt, { tam: o.tam, tipo: o.tipo, luz: 1, limpio: o.limpio, ancho: Math.hypot(m.tam.x, m.tam.z) * 0.94, alto: m.tam.y, ancla: o.ancla, aire: o.aire ?? (o.tonos === 'propios' ? undefined : o.tonos.slice(-1)) });
+  return compone(pt, { tam: o.tam, luz: 1, limpio: o.limpio, ancho: Math.hypot(m.tam.x, m.tam.z) * 0.94, alto: m.tam.y, aire: o.tonos === 'propios' ? undefined : o.tonos.slice(-1) });
 }

@@ -3,14 +3,14 @@ import '@fontsource-variable/onest/wght.css';
 import './estilo.css';
 import * as THREE from 'three';
 import { Enjambre } from './enjambre';
-import { Bola } from './bola';
-import { DIST, ESCENAS, FOV, type Escena, type Vista, pulso } from './historia';
-import { type RGB, deHex, luminancia, aHex } from './color';
-import { type Forma, suelta } from './formas/base';
-import { FUENTE } from './formas/mascara';
+import { DIST, ESCENAS, FOV, type Escena, type Vista, barcoEn } from './historia';
+import { deHex } from './color';
+import type { Forma } from './formas/base';
+import { suelta } from './formas/forma';
+import { FUENTE } from './formas/letras';
 import { Estudio } from './estudio';
 import { Sonido } from './sonido';
-import { COLORES, eligeColor, pintaColores } from './tuya';
+import { montaPagina } from './pagina';
 
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const calmado = matchMedia('(prefers-reduced-motion: reduce)');
@@ -34,8 +34,7 @@ const cam = new THREE.PerspectiveCamera(FOV, 1, 0.1, 400);
 cam.position.z = DIST;
 const enjambre = new Enjambre(r);
 const telon = { uA: enjambre.ver.uFondoA, uB: enjambre.ver.uFondoB, uAsp: { value: 1 }, uC: { value: new THREE.Vector2(0, 0.1) } };
-const bola = new Bola();
-escena.add(enjambre.puntos, bola.malla, bola.halo);
+escena.add(enjambre.puntos);
 
 // Fondo: un telón con la luz en el centro.
 {
@@ -67,16 +66,18 @@ function mide() {
   telon.uAsp.value = vista.aspecto;
   enjambre.ver.uAlto.value = h * dpr;
   (enjambre.ver.uTelon.value as THREE.Vector4).set(telon.uC.value.x, telon.uC.value.y, vista.aspecto, h * dpr);
-  if (Math.abs(antes - vista.aspecto) > 0.08) for (const e of ESCENAS) if (e.rehacer && e.forma) { const f = e.forma; Promise.resolve(e.crea(vista)).then((n) => { e.forma = n; suelta(f); }); }
+  (enjambre.sim.uBarco.value as THREE.Vector2).set(barcoEn(vista).x, barcoEn(vista).z);
+  if (Math.abs(antes - vista.aspecto) > 0.08) for (const e of ESCENAS) if (e.rehacer && e.forma) { const f = e.forma; e.crea(vista).then((n) => { e.forma = n; suelta(f); }); }
   tramos();
 }
 
 // ——— scroll ———
+montaPagina(ESCENAS);
 const secciones = [...document.querySelectorAll<HTMLElement>('main > section')];
 const textos = secciones.map((s) => s.querySelector<HTMLElement>('.texto'));
 const ULTIMA = ESCENAS.length; // el estudio
 let topes: number[] = [];
-const ESPERA = secciones.map((s) => (s.querySelector('.texto') ? 0.42 : 0.18));
+const ESPERA = secciones.map((_, i) => (i === 0 ? 0.3 : ESCENAS[i]?.palabra ? 0.2 : 0.45));
 function tramos() { topes = secciones.map((s) => s.offsetTop); }
 function lugar(y: number) {
   let i = 0;
@@ -87,30 +88,49 @@ function lugar(y: number) {
 }
 
 let T = 0;
-let salto: { de: number; a: number; k: number } | null = null;
-let listas = -1; // hasta qué escena está cargada
+let salto: { de: number; a: number; k: number } | null = null; // de una parada a otra sin pasar por las de en medio
+let deGolpe = false; // la próxima parada se pidió con el menú o el teclado
+let andando = false;
+
+// ——— carga: solo lo que está cerca ———
+const pedidas = new Map<number, Promise<void>>();
+const lista = (i: number) => (i >= ULTIMA ? !!estudio.forma : !!ESCENAS[i]?.forma);
+let falloEn = 0;
+function pide(i: number) {
+  if (i < 0 || i > ULTIMA || lista(i)) return Promise.resolve();
+  let p = pedidas.get(i);
+  if (!p) {
+    p = (async () => {
+      try {
+        if (i >= ULTIMA) await estudio.arranca();
+        else ESCENAS[i].forma = await ESCENAS[i].crea(vista);
+      } catch (e) {
+        console.warn(e);
+        if (performance.now() - falloEn > 20000) aviso('No se pudo cargar una figura. Revisa tu conexión.');
+        falloEn = performance.now();
+        await new Promise((ok) => setTimeout(ok, 4000));
+      }
+      pedidas.delete(i);
+    })();
+    pedidas.set(i, p);
+  }
+  return p;
+}
+let turnoCarga = 0;
+function acerca(quiere: number, i: number, j: number) {
+  if (++turnoCarga % 6) return;
+  const c = Math.round(quiere);
+  for (const d of [0, 1, -1, 2, -2, 3]) if (c + d >= 0 && c + d <= ULTIMA && !lista(c + d)) { if (pedidas.size < 2) pide(c + d); else break; }
+  ESCENAS.forEach((e, k) => { if (e.forma && !e.palabra && k !== i && k !== j && Math.abs(k - c) > 4 && Math.abs(k - T) > 4) { suelta(e.forma); e.forma = null; } });
+}
 
 const estudio = new Estudio({ vista, aviso, sacude: (f) => sacude(f), graba, imagen });
 const sonido = new Sonido($('#sonido'));
 
-// ——— tu bolita ———
-const meta = new THREE.Color();
-eligeColor((hex, origen) => {
-  const [a, b, c] = deHex(hex);
-  meta.setRGB((a / 255) ** 2.2, (b / 255) ** 2.2, (c / 255) ** 2.2);
-  document.documentElement.style.setProperty('--tuya', hex);
-  document.documentElement.style.setProperty('--sobre-tuya', luminancia([a, b, c]) > 0.3 ? '#120c14' : '#ffffff');
-  estudio.cambiaTuya(hex);
-  if (origen !== 'inicio') bola.vel.y += 3.5; // da un saltito al cambiar
-});
-bola.color.copy(meta);
-pintaColores($('#tuya .colores'), 'tuya');
-pintaColores($('#tuya2'), 'tuya2');
-
 // ——— puntero ———
-const raton = { x: 0, y: 0, vivo: 0, quieto: 9, preso: 0, apretado: false, dentro: false };
+const raton = { x: innerWidth / 2, y: innerHeight / 2, vivo: 0, quieto: 9, preso: 0, apretado: false, dentro: false };
 const rayo = new THREE.Raycaster(), v2 = new THREE.Vector2(), pAntes = new THREE.Vector3(), pAhora = new THREE.Vector3(), pVel = new THREE.Vector3();
-const enPagina = (e: Event) => !(e.target as HTMLElement).closest?.('.panel, .acciones, header, fieldset, .creditos, a, button');
+const enPagina = (e: Event) => !(e.target as HTMLElement).closest?.('.panel, .acciones, header, dialog, a, button');
 addEventListener('pointermove', (e) => { raton.x = e.clientX; raton.y = e.clientY; raton.quieto = 0; raton.dentro = enPagina(e); }, { passive: true });
 addEventListener('touchmove', (e) => { const t = e.touches[0]; raton.x = t.clientX; raton.y = t.clientY; raton.quieto = 0; raton.dentro = true; }, { passive: true });
 addEventListener('pointerdown', (e) => {
@@ -136,17 +156,11 @@ let suave = 1; // tras un golpe, el resorte tarda en recuperar la fuerza
 
 // ——— cuadro a cuadro ———
 const mA = enjambre.sim.mA.value as THREE.Matrix4, mB = enjambre.sim.mB.value as THREE.Matrix4;
-const pA = new THREE.Vector3(), pB = new THREE.Vector3(), p = new THREE.Vector3(), cA = new THREE.Color(), cB = new THREE.Color();
+const cA = new THREE.Color(), cB = new THREE.Color();
 let reloj = 0, previo = 0, intro = -1, desvio = 0, ultimaA = -1;
 const lin = (h: string, c: THREE.Color) => { const [a, b, d] = deHex(h); return c.setRGB((a / 255) ** 2.2, (b / 255) ** 2.2, (d / 255) ** 2.2); };
 const curva = (k: number) => k * k * (3 - 2 * k);
 
-function sitio(e: Escena, f: Forma, m: THREE.Matrix4, s: number, sale: THREE.Vector3) {
-  if (e.tuya) return e.tuya(sale, vista, reloj, m, s, f);
-  if (f.ancla) { sale.set(f.ancla.x, f.ancla.y, f.ancla.z).applyMatrix4(m); return f.ancla.r * s; }
-  sale.set(0, 0, 0);
-  return 0.2;
-}
 function cuadro(i: number): { forma: Forma; e: Escena } {
   if (i >= ULTIMA) return { forma: estudio.forma!, e: estudio.escena };
   return { forma: ESCENAS[i].forma!, e: ESCENAS[i] };
@@ -164,26 +178,34 @@ function pinta(ahora: number) {
 
 function avanza(dt: number) {
   reloj += calmado.matches ? dt * 0.35 : dt;
-  if (listas < 0) return;
+  if (!andando) return;
   const { sim, ver } = enjambre;
 
   // 1. Dónde vamos.
-  const y = scrollY, quiere = Math.min(lugar(y), listas);
-  if (!salto && Math.abs(quiere - T) > 1.6) salto = { de: Math.round(T), a: quiere, k: 0 };
+  const quiere = lugar(scrollY);
   let i: number, j: number, k: number;
   const Tantes = T;
+  if (!salto && (Math.abs(quiere - T) > 1.6 || (deGolpe && Math.abs(quiere - T) > 0.4)) && lista(Math.round(quiere)) && Math.round(quiere) !== Math.round(T)) salto = { de: Math.round(T), a: Math.round(quiere), k: 0 };
+  deGolpe = false;
   if (salto) {
-    // Salto largo: directo a la escena, sin pasar por las de en medio.
-    salto.a = quiere;
+    if (Math.round(quiere) !== salto.a && lista(Math.round(quiere)) && salto.k < 0.5) salto.a = Math.round(quiere);
     salto.k = Math.min(1, salto.k + dt / 1.5);
-    i = salto.de; j = Math.min(Math.round(quiere), listas); k = salto.k;
-    T = i + (quiere - i) * k;
+    i = salto.de; j = salto.a; k = salto.k;
+    T = i + (j - i) * k;
     if (k >= 1) { T = j; salto = null; }
   } else {
-    T += (quiere - T) * (1 - Math.exp(-dt * 7));
-    if (Math.abs(quiere - T) < 0.0004) T = quiere;
-    i = Math.min(Math.floor(T), listas); j = Math.min(i + 1, listas); k = T - i;
+    // Paso a paso, y nunca hacia una que todavía no ha llegado.
+    const va = quiere > T ? 1 : -1, sig = va > 0 ? Math.floor(T) + 1 : Math.ceil(T) - 1;
+    // Si la pedida está lejos y todavía no llega, se espera en la parada más cercana.
+    let meta = Math.abs(quiere - T) > 1.6 ? Math.round(T) : quiere;
+    for (const n of [sig, sig + va]) if ((meta - n) * va > -1 && !lista(n)) { meta = (n - va - meta) * va < 0 ? n - va : meta; break; }
+    T += (meta - T) * (1 - Math.exp(-dt * 7));
+    if (Math.abs(meta - T) < 0.0004) T = meta;
+    i = Math.min(Math.floor(T), ULTIMA); j = Math.min(i + 1, ULTIMA); k = T - i;
+    if (!lista(j)) { j = i; k = 0; }
   }
+  acerca(quiere, i, j);
+  esperando(Math.abs(quiere - T) > 0.6 && !salto, dt);
   const A = cuadro(i), B = cuadro(j);
 
   // 2. En el estudio hay además un cambio propio: de una creación a la siguiente.
@@ -191,8 +213,9 @@ function avanza(dt: number) {
   const enEstudio = !salto && i >= ULTIMA;
   let fa = A.forma, fb = B.forma, mezcla = k, turb = B.e.turb, flujo = B.e.flujo;
   if (enEstudio) { fa = estudio.previa ?? fa; fb = estudio.forma!; mezcla = estudio.previa ? estudio.mezcla : 1; turb = 0.9; flujo = [0, 0, 2.4]; }
-  const sa = enEstudio && estudio.previa ? estudio.ponDe(mA, fa) : A.e.pon(mA, vista, reloj, fa);
-  const sb = B.e.pon(mB, vista, reloj, fb);
+  const sa = enEstudio && estudio.previa ? estudio.ponDe(mA, fa, true) : A.e.pon(mA, vista, reloj, fa, salto ? 0 : k);
+  const sb = B.e.pon(mB, vista, reloj, fb, salto || i === j ? 0 : k - 1);
+  sim.uT.value = reloj;
   enjambre.formas(fa, fb, mezcla);
   const te = enEstudio ? estudio.escala : 1;
   ver.uTamA.value = Math.max(0.011, fa.tam * sa) * te;
@@ -205,42 +228,25 @@ function avanza(dt: number) {
   const o = estudio.zona(est);
   cam.zoom = o.zoom;
   cam.setViewOffset(vista.w, vista.h, -o.x, -o.y, vista.w, vista.h);
-  const par = calmado.matches ? 0 : 1.3 * (1 - est);
+  const par = calmado.matches ? 0 : (vista.vertical ? 0.35 : 1.3) * (1 - est);
   cam.position.x += ((raton.x / vista.w - 0.5) * par - cam.position.x) * (1 - Math.exp(-dt * 3));
   cam.position.y += (-(raton.y / vista.h - 0.5) * par * 0.6 - cam.position.y) * (1 - Math.exp(-dt * 3));
   cam.lookAt(0, 0, -6);
   cam.updateMatrixWorld();
 
-  // 4. Tu bolita.
-  let ra = sitio(A.e, fa, mA, sa, pA), rb = sitio(B.e, fb, mB, sb, pB);
-  const e = curva(enEstudio ? mezcla : k);
-  p.lerpVectors(pA, pB, e);
-  p.y += Math.sin(Math.PI * e) * 0.5 * (i === j ? 0 : 1);
-  // El radio cambia por proporción: así crecer hasta tapar la pantalla se siente parejo.
-  const radio = Math.exp(Math.log(ra) + (Math.log(rb) - Math.log(ra)) * e);
-  const grande = Math.min(1, radio / 3);
+  // 4. Al entrar, un golpe desde abajo las despierta a todas.
   if (intro >= 0) {
+    if (intro < 0.35 && intro + dt >= 0.35) { sim.uImpulso.value = 9; (sim.uImpulsoC.value as THREE.Vector3).set(0, -16, 0); }
     intro += dt;
-    rebota(dt, p, ra);
-  } else bola.paso(dt, p, radio, 11, Math.max(calmado.matches ? 1 : 0, grande, est > 0.99 && estudio.girando ? 0.5 : 0));
-  const haloK = (A.e.halo ?? 0) * (1 - e) + (B.e.halo ?? 0) * e;
-  bola.u.uBrillo.value = 1 - grande * 0.75;
-  bola.u.uHalo.value = haloK * 0.8;
-  bola.u.uSol.value = haloK * 0.85;
-  bola.halo.quaternion.copy(cam.quaternion);
-  bola.color.lerp(meta, 1 - Math.exp(-dt * 8));
-  (sim.uBola.value as THREE.Vector4).set(bola.pos.x, bola.pos.y, bola.pos.z, bola.r);
-  (ver.uColBola.value as THREE.Color).copy(bola.color);
-  ver.uBrilloBola.value = 0.55 + haloK * 1.2;
+    if (intro > 2.2) intro = -1;
+  }
 
   // 5. Fuerzas.
   const mov = Math.abs(T - Tantes) / Math.max(dt, 0.001);
   suave = Math.min(1, suave + dt * 0.75);
-  sim.uRigidez.value = (calmado.matches ? 14 : 9) * suave * suave * (intro >= 0 ? curva(Math.min(1, Math.max(0, (intro - 0.62) / 1.5))) : 1) + 0.02;
+  sim.uRigidez.value = (calmado.matches ? 14 : 9) * suave * suave * (intro >= 0 ? curva(Math.min(1, Math.max(0, (intro - 0.42) / 1.5))) : 1) + 0.02;
   sim.uTurb.value = calmado.matches ? 0.12 : turb * (vista.vertical ? 0.6 : 1);
   (sim.uFlujo.value as THREE.Vector3).set(...flujo).multiplyScalar(calmado.matches ? 0 : 1);
-  sim.uT.value = reloj;
-  sim.uPulso.value = pulso(reloj);
   sim.uCaida.value += ((estudio.suelto && est > 0.5 ? 1 : 0) - sim.uCaida.value) * (1 - Math.exp(-dt * 14));
   sim.uPiso.value = estudio.piso;
 
@@ -263,60 +269,41 @@ function avanza(dt: number) {
 
   enjambre.paso(dt);
   interfaz(i, j, k);
-  sonido.nivel(Math.min(1, mov * 0.55 + pVel.length() * raton.vivo * 0.018 + raton.preso * 0.7 + (1 - suave) * 0.6 + (intro >= 0 && intro > 0.6 ? 0.8 * Math.exp(-(intro - 0.6) * 1.4) : 0)), dt);
-}
-
-/** Entrada: tu bolita cae primero y sola; al rebotar despierta a las demás. */
-let rebotes = 0;
-function rebota(dt: number, sitio: THREE.Vector3, radio: number) {
-  bola.r = radio;
-  bola.vel.y -= 42 * dt;
-  bola.pos.y += bola.vel.y * dt;
-  bola.pos.x = sitio.x; bola.pos.z = sitio.z;
-  if (bola.pos.y < sitio.y && bola.vel.y < 0) {
-    bola.pos.y = sitio.y;
-    bola.vel.y *= -0.42;
-    if (!rebotes++) { enjambre.sim.uImpulso.value = 9; (enjambre.sim.uImpulsoC.value as THREE.Vector3).set(0, -16, 0); }
-    sonido.toc(0.6 / rebotes);
-  }
-  bola.malla.position.copy(bola.pos); bola.malla.scale.setScalar(bola.r); bola.halo.position.copy(bola.pos);
-  if (intro > 2.4) intro = -1;
+  sonido.nivel(Math.min(1, mov * 0.55 + pVel.length() * raton.vivo * 0.018 + raton.preso * 0.7 + (1 - suave) * 0.6 + (intro > 0.4 ? 0.8 * Math.exp(-(intro - 0.4) * 1.4) : 0)), dt);
 }
 
 // ——— textos ———
-const etiqueta = $('#etiqueta'), raiz = document.documentElement;
+const raiz = document.documentElement;
+const enlaces = [...document.querySelectorAll<HTMLAnchorElement>('#capitulos a')];
+let capAntes: string | undefined = '', esperado = 0;
+/** Si la figura tarda en llegar, se avisa. */
+function esperando(si: boolean, dt: number) { esperado = si ? esperado + dt : 0; $('#cargando').classList.toggle('ver', esperado > 0.7); }
 let claroAntes: boolean | null = null, dentroAntes: boolean | null = null, temaAntes = '';
 function interfaz(i: number, j: number, k: number) {
   for (let s = 0; s < textos.length; s++) {
     const t = textos[s];
     if (!t) continue;
-    const cerca = ((s === i ? 1 - k : s === j ? k : 0) > (s === i ? 0.82 : 0.86) || (s === i && i === j)) && (intro < 0 || intro > 1.75);
+    const cerca = ((s === i ? 1 - k : s === j ? k : 0) > (s === i ? 0.82 : 0.86) || (s === i && i === j)) && (intro < 0 || intro > 1.3);
     if (t.classList.contains('ver') !== cerca) { t.classList.toggle('ver', cerca); t.inert = !cerca; }
   }
   const e = (k > 0.5 ? cuadro(j) : cuadro(i)).e;
   const oscura = !!e.oscura;
   if (oscura !== claroAntes) { claroAntes = oscura; raiz.classList.toggle('dia', oscura); }
-  raiz.classList.toggle('llena', bola.r > 5);
+  if (e.cap !== capAntes) {
+    capAntes = e.cap;
+    for (const a of enlaces) a.toggleAttribute('aria-current', a.hash === `#${e.cap}`);
+    $('#capitulo').textContent = enlaces.find((a) => a.hash === `#${e.cap}`)?.textContent ?? 'Capítulos';
+  }
   const dentro = desvio > 0.85;
   if (dentro !== dentroAntes) { dentroAntes = dentro; raiz.classList.toggle('en-estudio', dentro); estudio.activa(dentro); }
   const tema = e.fondo[1];
   if (tema !== temaAntes) { temaAntes = tema; document.querySelector('meta[name=theme-color]')!.setAttribute('content', tema); }
-
-  // La etiqueta que señala a la tuya.
-  const cual = T < 0.12 && (intro < 0 || intro > 1.6) ? 'la tuya' : Math.abs(T - (ULTIMA - 2)) < 0.1 ? 'el Sol' : '';
-  if (cual) {
-    p.copy(bola.pos).project(cam);
-    const alto = bola.r * vista.h / 10;
-    etiqueta.style.transform = `translate(${(p.x * 0.5 + 0.5) * vista.w}px, ${(0.5 - p.y * 0.5) * vista.h - alto}px)`;
-    etiqueta.firstElementChild!.textContent = cual;
-  }
-  etiqueta.classList.toggle('ver', !!cual);
 }
 
 // ——— ritmo: si el equipo no llega, baja la resolución ———
 let suma = 0, cuenta = 0, bajadas = 0;
 function mideRitmo(ms: number) {
-  if (ms > 200 || prueba || listas < ULTIMA || salto) return;
+  if (ms > 200 || prueba || pedidas.size || salto) return;
   suma += ms;
   if (++cuenta < 70) return;
   const media = suma / cuenta;
@@ -353,39 +340,53 @@ function aviso(t: string, ms = 4200) {
   relojAviso = window.setTimeout(() => a.classList.remove('ver'), ms);
 }
 
+// ——— ir de una parada a otra ———
+const altura = (i: number) => (i >= ULTIMA ? topes[ULTIMA] : topes[i] + (topes[i + 1] - topes[i]) * ESPERA[i] * 0.4);
+function ir(i: number) {
+  deGolpe = true;
+  scrollTo({ top: altura(Math.max(0, Math.min(ULTIMA, i))), behavior: 'instant' });
+}
+const menu = $<HTMLDetailsElement>('#capitulos');
+for (const a of enlaces) a.addEventListener('click', (e) => {
+  e.preventDefault();
+  ir(ESCENAS.findIndex((x) => x.id === a.hash.slice(1)));
+  history.replaceState(null, '', a.hash);
+  menu.open = false;
+});
+addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target as Node)) menu.open = false; });
+addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') menu.open = false;
+  const d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+  if (!d || e.altKey || e.ctrlKey || e.metaKey || desvio > 0.5 || (e.target as HTMLElement).closest('input, textarea, [role=tablist], dialog')) return;
+  e.preventDefault();
+  ir(Math.round(lugar(scrollY)) + d);
+});
+const alEstudio = () => { ir(ULTIMA); history.replaceState(null, '', '#estudio'); };
+$('#ir').addEventListener('click', (e) => { e.preventDefault(); alEstudio(); });
+$('.marca').addEventListener('click', (e) => { e.preventDefault(); ir(0); history.replaceState(null, '', location.pathname + location.search); });
+$('#ver-creditos').addEventListener('click', () => $<HTMLDialogElement>('#creditos').showModal());
+$('#creditos').addEventListener('click', (e) => { if (e.target === e.currentTarget || (e.target as HTMLElement).closest('.cerrar')) $<HTMLDialogElement>('#creditos').close(); });
+
 // ——— arranque ———
 async function arranca() {
   await document.fonts.load(`800 100px ${FUENTE}`, 'bolitas á');
   mide();
   addEventListener('resize', mide);
   new ResizeObserver(tramos).observe(document.body);
-  ESCENAS[0].forma = await ESCENAS[0].crea(vista);
-  const directo = await estudio.deEnlace();
-  listas = 0;
+  const directo = await estudio.deEnlace(), cual = ESCENAS.findIndex((e) => e.id === location.hash.slice(1));
+  if (directo || location.hash === '#estudio') scrollTo({ top: altura(ULTIMA), behavior: 'instant' });
+  else if (cual > 0) scrollTo({ top: altura(cual), behavior: 'instant' });
+  // Se empieza por donde haya quedado el scroll.
+  T = Math.round(lugar(scrollY));
+  await pide(T);
+  if (!lista(T)) { T = 0; scrollTo({ top: 0, behavior: 'instant' }); await pide(0); }
+  andando = true;
   raiz.classList.add('lista');
-  if (scrollY < innerHeight * 0.4 && !directo && !calmado.matches) { intro = 0; bola.pos.set(0, 7.5, 0); bola.vel.set(0, 0, 0); }
+  if (T === 0 && !calmado.matches) intro = 0;
   requestAnimationFrame((t) => { previo = t; pinta(t); });
-  const respiro = () => new Promise((ok) => setTimeout(ok, 30));
-  if (directo || location.hash === '#estudio') {
-    // Con enlace directo, primero el estudio; lo demás se carga detrás.
-    await estudio.arranca();
-    for (const e of ESCENAS) { if (!e.forma) { e.forma = await e.crea(vista).valueOf() as Forma; await respiro(); } }
-    listas = ULTIMA;
-    $('#estudio').scrollIntoView({ behavior: 'instant' });
-  } else {
-    for (let i = 1; i < ESCENAS.length; i++) {
-      await respiro();
-      ESCENAS[i].forma = await ESCENAS[i].crea(vista);
-      listas = i;
-    }
-    await estudio.arranca();
-    listas = ULTIMA;
-  }
 }
 
-$('#ir').addEventListener('click', (e) => { e.preventDefault(); $('#estudio').scrollIntoView({ behavior: 'instant' }); history.replaceState(null, '', '#estudio'); $('#palabra').focus({ preventScroll: true }); });
-$('.marca').addEventListener('click', (e) => { e.preventDefault(); scrollTo({ top: 0, behavior: 'instant' }); history.replaceState(null, '', location.pathname + location.search); });
 if (prueba) Object.assign(window, {
-  bolitas: { cam, bola, enjambre, estudio, vista, ESCENAS, COLORES, avanza, aHex: (c: RGB) => aHex(c), va: (s: number) => { let y = 0; const i = Math.floor(s), f = s - i; y = i >= ULTIMA ? topes[ULTIMA] : topes[i] + (topes[i + 1] - topes[i]) * (f ? ESPERA[i] + f * (1 - ESPERA[i]) : 0.1 * ESPERA[i]); scrollTo({ top: y, behavior: 'instant' }); }, get T() { return T; }, get listas() { return listas; } },
+  bolitas: { cam, enjambre, estudio, vista, ESCENAS, avanza, lista, ir, pide, quieta: (t: number) => { T = t; salto = null; }, va: (s: number) => { const i = Math.floor(s), f = s - i; scrollTo({ top: i >= ULTIMA ? topes[ULTIMA] : f ? topes[i] + (topes[i + 1] - topes[i]) * (ESPERA[i] + f * (1 - ESPERA[i])) : altura(i), behavior: 'instant' }); }, get T() { return T; }, get salto() { return salto; }, ULTIMA },
 });
 arranca();

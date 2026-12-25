@@ -58,15 +58,15 @@ export interface Paleta { id: string; nombre: string; tonos: string[]; mezcla?: 
 /** `mezcla`: los tonos se reparten al azar. Si no, van de la sombra a la luz. */
 export const PALETAS: Paleta[] = [
   { id: 'hueso', nombre: 'Hueso', tonos: ['#7d7263', '#c9bda4', '#f6efdf'] },
-  { id: 'tuya', nombre: 'Los tonos de tu bolita', tonos: [] },
   { id: 'feria', nombre: 'Feria', tonos: ['#ff5d5d', '#ffc83d', '#35c9a5', '#5f8dff', '#f8f1e3'], mezcla: true },
   { id: 'mar', nombre: 'Mar', tonos: ['#0b4f63', '#2aa3a8', '#d8f4ea'] },
   { id: 'brasa', nombre: 'Brasa', tonos: ['#5a1020', '#ee4b24', '#ffd98a'] },
+  { id: 'chicle', nombre: 'Chicle', tonos: ['#4b1d8f', '#f0418f', '#ffd9ec'] },
+  { id: 'selva', nombre: 'Selva', tonos: ['#0d3b2a', '#4fae5a', '#f0f5b8'] },
   { id: 'tinta', nombre: 'Tinta', tonos: ['#0c1330', '#1f2d63', '#4a5fb0'] },
 ];
-export function tonosDe(id: string, tuya: string): { tonos: RGB[]; mezcla: boolean } {
+export function tonosDe(id: string): { tonos: RGB[]; mezcla: boolean } {
   const p = PALETAS.find((x) => x.id === id) ?? PALETAS[0];
-  if (p.id === 'tuya') return { tonos: [tinte(tuya, 0.42, 0.14), tinte(tuya, 0.7, 0.2), tinte(tuya, 0.93, 0.06)], mezcla: false };
   return { tonos: p.tonos.map(deHex), mezcla: !!p.mezcla };
 }
 export function enRampa(tonos: RGB[], k: number): RGB {
